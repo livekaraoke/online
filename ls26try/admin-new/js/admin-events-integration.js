@@ -74,6 +74,7 @@
   }
 
   function selectedActiveEventId() {
+    if (activeSessionControl?.active !== true || activeSessionControl?.practice || activeSessionData?.practice) return "";
     return (
       activeSessionData?.eventId ||
       activeSessionControl?.eventId ||

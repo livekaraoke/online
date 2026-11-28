@@ -144,6 +144,7 @@
     const session = sessionSnap.exists ? (sessionSnap.data() || {}) : {};
 
     // 1. Already linked.
+    if (session.practice || currentData.practice) return "";
     if (session.eventId) return session.eventId;
     if (currentData.eventId) return currentData.eventId;
 
@@ -279,6 +280,7 @@
     // minutes or hours later, so it must never replace that with "now".
     const existingSessionSnap = await sessionRef.get();
     const existingSession = existingSessionSnap.exists ? (existingSessionSnap.data() || {}) : {};
+    if (!existingSessionSnap.exists || existingSession.practice) return;
     const canonicalActualStart =
       existingSession.actualStartedAt || (existingSession.timingVersion===2 ? null : existingSession.startedAt || null);
 
@@ -447,14 +449,23 @@
   async function finishAssociatedEvent(sessionId, eventId) {
     if (!eventId) return;
 
-    const endedSession=(await db.collection('performanceSessions').doc(sessionId).get()).data()||{};
-    await db.collection("upcomingEvents").doc(eventId).set({
-      linkedSessionId: sessionId,
-      sessionStatus: "ended",
-      actualEndedAt: endedSession.actualEndedAt || null,
-      completedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge:true });
+    const sessionRef = db.collection("performanceSessions").doc(sessionId);
+    const eventRef = db.collection("upcomingEvents").doc(eventId);
+    await db.runTransaction(async tx => {
+      const [sessionSnap, eventSnap] = await Promise.all([tx.get(sessionRef),tx.get(eventRef)]);
+      const session = sessionSnap.data() || {}, event = eventSnap.data() || {};
+      if (!sessionSnap.exists || !eventSnap.exists || session.practice) return;
+      // A session may only complete its own event, never the next pre-show selection.
+      if (session.eventId && session.eventId !== eventId) return;
+      if (event.linkedSessionId && event.linkedSessionId !== sessionId) return;
+      if (session.eventId !== eventId && event.linkedSessionId !== sessionId) return;
+      tx.update(eventRef,{
+        linkedSessionId:sessionId, sessionStatus:"ended",
+        actualEndedAt:session.actualEndedAt || null,
+        completedAt:firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
   }
 
   async function finalizeSession(sessionId, eventId) {
@@ -498,7 +509,7 @@
       // Important: this repairs sessions that were already started by the
       // older sessions.js path which created the title/venue but dropped
       // eventId and schedule metadata.
-      if (sessionId) {
+      if (sessionId && !data.practice) {
         repairActiveSessionLink(sessionId, data);
       }
     }, console.warn);
@@ -525,7 +536,7 @@
         const current = await getCurrentSessionControl();
         const sessionId = current.sessionId || current.activeSessionId || "";
 
-        if (sessionId) {
+        if (sessionId && current.active === true && !current.practice) {
           if (!selectedEventId) {
             selectedEventId = await resolveEventIdForSession(sessionId, current);
           }
@@ -563,14 +574,14 @@
         before = await getCurrentSessionControl();
       } catch {}
 
-      const sessionId = before.sessionId || before.activeSessionId || "";
-      let eventId = before.eventId || "";
-
-      if (sessionId && !eventId) {
+      const sessionId = before.active === true ? (before.sessionId || before.activeSessionId || "") : "";
+      let eventId = before.active === true ? (before.eventId || "") : "";
+      if (sessionId && before.active === true && !eventId) {
         try {
-          eventId = await resolveEventIdForSession(sessionId, before);
+          const session = (await db.collection("performanceSessions").doc(sessionId).get()).data() || {};
+          if (!session.practice) eventId = session.eventId || "";
         } catch (error) {
-          console.warn("Could not resolve Upcoming Event before ending session:", error);
+          console.warn("Could not read the active session's linked event:", error);
         }
       }
 

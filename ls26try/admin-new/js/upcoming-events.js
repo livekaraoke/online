@@ -929,7 +929,53 @@
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
   }
 
+  function hasEventSessionMarkers(event) {
+    return !!event && (["active","live","started","ended","completed","done"].includes(String(event.sessionStatus || "").toLowerCase()) ||
+      !!(event.completedAt || event.activeSessionId || event.startedSessionId || event.linkedSessionId || event.completedSessionId || event.sessionId));
+  }
+
+  function showRestoreEventControl(event) {
+    const button = $("restoreUpcomingEventBtn");
+    button.hidden = !event || !hasEventSessionMarkers(event) || String(event.status || "").toLowerCase() !== "confirmed";
+    button.disabled = false;
+  }
+
+  async function restoreUpcomingEvent() {
+    const id = $("eventIdInput").value.trim();
+    if (!id) return;
+    if (!window.confirm("Restore this confirmed gig as upcoming? Only continue if this performance has not taken place. Existing session history and booking details will be preserved.")) return;
+    const button = $("restoreUpcomingEventBtn");
+    button.disabled = true;
+    try {
+      const ref = db.collection(COLLECTION).doc(id);
+      const currentRef = db.collection("karaokeControl").doc("currentSession");
+      await db.runTransaction(async tx => {
+        const [eventSnap, currentSnap] = await Promise.all([tx.get(ref), tx.get(currentRef)]);
+        const event = eventSnap.data() || {}, current = currentSnap.data() || {};
+        if (!eventSnap.exists || String(event.status || "").toLowerCase() !== "confirmed") throw Error("Only confirmed gigs can be restored.");
+        if (!hasEventSessionMarkers(event)) return;
+        const currentId = current.sessionId || current.activeSessionId;
+        const linkedIds = [event.sessionId,event.linkedSessionId,event.activeSessionId,event.startedSessionId,event.completedSessionId].filter(Boolean);
+        if (current.active === true && (current.eventId === id || (currentId && linkedIds.includes(currentId)))) throw Error("End the active linked session before restoring this gig.");
+        const remove = firebase.firestore.FieldValue.delete();
+        tx.update(ref, {
+          sessionStatus:remove, sessionId:remove, linkedSessionId:remove,
+          activeSessionId:remove, startedSessionId:remove, completedSessionId:remove,
+          completedAt:remove, actualStartedAt:remove, actualEndedAt:remove,
+          updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      button.hidden = true;
+      $("eventFormMessage").textContent = "Gig restored as upcoming. Public visibility is unchanged.";
+    } catch (error) {
+      $("eventFormMessage").textContent = error.message || "Could not restore this gig.";
+    } finally { button.disabled = false; }
+  }
+
+  $("restoreUpcomingEventBtn").addEventListener("click", restoreUpcomingEvent);
+
   function resetForm() {
+    showRestoreEventControl(null);
     eventNameManuallyEdited = false;
     lastAutoEventName = "";
     $("eventIdInput").value = "";
@@ -1004,6 +1050,7 @@
     $("eventModalMode").textContent = "EDIT EVENT";
     $("eventModalTitle").textContent = event.name || "Edit Event";
     $("eventSaveBtn").textContent = "SAVE CHANGES";
+    showRestoreEventControl(event);
     $("eventModal").classList.remove("hidden");
   }
 
