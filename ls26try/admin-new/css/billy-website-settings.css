@@ -279,6 +279,7 @@
   grid-column:1/-1;
 }
 .billy-site-content-grid input,
+.billy-site-content-grid select,
 .billy-site-content-grid textarea{
   box-sizing:border-box;
   width:100%;

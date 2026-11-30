@@ -887,6 +887,7 @@
 
     renderSessionSuggestion(event);
     renderPreparedSessionDetails(event);
+    window.LS26PublicList?.selectEventDefault(event);
     updateStartButtonForEvent();
     return event;
   }
@@ -959,6 +960,7 @@
       try { sessionStorage.removeItem("lkSelectedUpcomingEventId"); } catch {}
       renderSessionSuggestion();
       renderPreparedSessionDetails(null);
+      window.LS26PublicList?.selectEventDefault(null);
       updateStartButtonForEvent();
     }
   }
@@ -1256,6 +1258,7 @@
         try { sessionStorage.removeItem("lkSelectedUpcomingEventId"); } catch {}
         renderSessionSuggestion();
         renderPreparedSessionDetails(null);
+        window.LS26PublicList?.selectEventDefault(null);
         updateStartButtonForEvent();
       }
     });

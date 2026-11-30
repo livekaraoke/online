@@ -28,6 +28,19 @@
 
   const requestButtonDefault=()=>String($("websiteRequestButtonText")?.dataset.defaultText||"REQUEST A SONG").trim()||"REQUEST A SONG";
   let songs = [];
+  let setlists = [];
+  const norm = value => String(value || "").trim().toLowerCase();
+  function automaticSoloList() {
+    const matches = setlists.filter(item => norm(item.name) === "billy lee solo");
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function renderSoloSetlist() {
+    const select = $("billySoloDefaultSetlist");
+    select.replaceChildren(new Option("Automatic — Billy Lee Solo (if uniquely named)", ""));
+    for (const list of setlists) select.append(new Option(list.name + " (" + list.songIds.length + " songs)", list.id));
+    select.value = state.defaultBrowseSetlistId || automaticSoloList()?.id || "";
+    if (state.defaultBrowseSetlistId && !setlists.some(item => item.id === state.defaultBrowseSetlistId)) select.value = "";
+  }
   let state = {
     enableLiveRequestTestMode:false,
     requestTestSessionId:"",
@@ -101,6 +114,7 @@
     const source=Array.isArray(data.categories)&&data.categories.length?data.categories:DEFAULTS;
     const faqSource=Array.isArray(data.faqs)&&data.faqs.length?data.faqs:DEFAULT_FAQS;
     return {
+      defaultBrowseSetlistId:String(data.defaultBrowseSetlistId || data.repertoireSetlistId || ""),
       enableLiveRequestTestMode:data.enableLiveRequestTestMode===true,
       requestTestSessionId:String(data.requestTestSessionId||""),
       requestButtonText:String(data.requestButtonText||requestButtonDefault()).trim().slice(0,60)||requestButtonDefault(),
@@ -144,6 +158,7 @@
   }
 
   function render(){
+    renderSoloSetlist();
     if($("enableLiveRequestTestMode"))$("enableLiveRequestTestMode").checked=state.enableLiveRequestTestMode===true;
     if($("websiteRequestButtonText"))$("websiteRequestButtonText").value=state.requestButtonText||requestButtonDefault();
     $("showCategoryCards").checked=state.showCategoryCards!==false;
@@ -222,14 +237,31 @@
 
   async function load(){
     $("billyWebsiteSettingsStatus").textContent="Loading songs and website settings…";
-    const [songSnap,settingsSnap]=await Promise.all([
+    const [songSnap,settingsSnap,setlistSnap]=await Promise.all([
       LK.db.collection("lyrics").get(),
-      SETTINGS_DOC().get()
+      SETTINGS_DOC().get(),
+      LK.db.collection("lyricsSetlists").get()
     ]);
+    setlists=setlistSnap.docs.map(doc=>({id:doc.id,name:String(doc.data().name||"Untitled Setlist"),songIds:Array.isArray(doc.data().songIds)?doc.data().songIds:[]}))
+      .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
     songs=songSnap.docs.map(doc=>({id:doc.id,...(doc.data()||{})}))
       .filter(song=>song.title&&song.publicSongListVisible!==false)
       .sort((a,b)=>String(a.title).localeCompare(String(b.title),undefined,{sensitivity:"base"}));
     state=normaliseSettings(settingsSnap.exists?(settingsSnap.data()||{}):{});
+    // Seed only an unset default; preserve any existing explicit website setting.
+    const automatic = automaticSoloList();
+    if (!state.defaultBrowseSetlistId && automatic) {
+      state.defaultBrowseSetlistId = automatic.id;
+      try {
+        await LK.db.runTransaction(async tx => {
+          const snap = await tx.get(SETTINGS_DOC());
+          const existing = snap.data() || {};
+          const chosen = existing.defaultBrowseSetlistId || existing.repertoireSetlistId;
+          if (chosen) { state.defaultBrowseSetlistId = chosen; return; }
+          tx.set(SETTINGS_DOC(),{defaultBrowseSetlistId:automatic.id,defaultBrowseSetlistName:automatic.name},{merge:true});
+        });
+      } catch(error) { console.warn("Could not initialise Solo default; save Website Settings to retry.",error); setStatus("Default selected locally. Save Website Settings to publish it.",true); }
+    }
     loaded=true;
     render();
     $("billyWebsiteSettingsStatus").textContent=`${songs.length} songs loaded · settings ready.`;
@@ -258,7 +290,13 @@
       state.facebookUrl=String($("websiteFacebookUrl")?.value||"").trim();
       state.aboutShort=String($("websiteAboutShort")?.value||"").trim();
       state.aboutDetailed=String($("websiteAboutDetailed")?.value||"").trim();
+      const chosenId = $("billySoloDefaultSetlist").value || automaticSoloList()?.id || "";
+      const chosen = setlists.find(item => item.id === chosenId);
+      if (!chosen) throw Error("Choose a valid default Solo repertoire.");
+      state.defaultBrowseSetlistId = chosen.id;
       await SETTINGS_DOC().set({
+        defaultBrowseSetlistId:chosen.id,
+        defaultBrowseSetlistName:chosen.name,
         enableLiveRequestTestMode:state.enableLiveRequestTestMode,
         requestTestSessionId:state.requestTestSessionId,
         requestButtonText:state.requestButtonText,
@@ -450,6 +488,10 @@
     }
   });
 
+  $("billySoloDefaultSetlist").addEventListener("change",()=>{
+    state.defaultBrowseSetlistId=$("billySoloDefaultSetlist").value || automaticSoloList()?.id || "";
+    setStatus("Press Save Website Settings to publish the Solo repertoire.");
+  });
   $("enableLiveRequestTestMode")?.addEventListener("change",()=>{
     state.enableLiveRequestTestMode=$("enableLiveRequestTestMode").checked===true;
     if(!state.enableLiveRequestTestMode)state.requestTestSessionId="";

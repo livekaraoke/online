@@ -29,10 +29,78 @@
   let sessionKnown = false;
   let pendingSetlistId = "";
   let currentPublicList = {};
-  // Idle selections are local drafts. Old published lists must never prefill a new session.
+  // Idle selections are local drafts. Never publish until the session-start transaction.
+  const norm = value => String(value || "").trim().toLowerCase();
+  const defaultSettings = {
+    "live karaoke": {doc:"liveKaraokeWebsiteSettings"},
+    "roxanna": {doc:"roxannaWebsiteSettings",name:"Roxanna"},
+    "solo": {doc:"billyLeeWebsiteSettings",name:"Billy Lee Solo"},
+    "billy lee": {doc:"billyLeeWebsiteSettings",name:"Billy Lee Solo"}
+  };
+  let draftEventKey = "", draftConfig = null, draftSettings = null;
+  let draftRequest = 0, manualOverride = false, defaultError = "", setlistsReady = false;
+
+  function chooseWebsiteDefault(config, settings, lists) {
+    const id = String(settings.defaultBrowseSetlistId || settings.repertoireSetlistId || "").trim();
+    if (id) return lists.find(item => item.id === id) || null;
+    const named = config?.name ? lists.filter(item => norm(item.name) === norm(config.name)) : [];
+    return named.length === 1 ? named[0] : null;
+  }
+
+  function renderDraftStatus() {
+    if (!sessionKnown || currentSessionIdFromControl) return;
+    const list = publicSetlists.find(item => item.id === pendingSetlistId);
+    if (list) {
+      setPublicListStatus((manualOverride ? "Selected for next session: " : "Website default: ") + list.name);
+    } else if (draftConfig && !manualOverride && !defaultError && (!draftSettings || !setlistsReady)) {
+      setPublicListStatus("Loading website default…");
+    } else {
+      setPublicListStatus(defaultError || (draftConfig && !manualOverride
+        ? "No valid website default. Choose a public song list or update Website Settings."
+        : "Choose a public song list before starting a session."), true);
+    }
+  }
+
+  function applyWebsiteDefault() {
+    if (!sessionKnown || currentSessionIdFromControl || manualOverride || !draftConfig || !draftSettings || !setlistsReady) return;
+    pendingSetlistId = chooseWebsiteDefault(draftConfig, draftSettings, publicSetlists)?.id || "";
+    populatePublicSetlistSelect();
+    renderDraftStatus();
+  }
+
+  function selectEventDefault(event) {
+    if (!sessionKnown || currentSessionIdFromControl) return;
+    const key = event?.id ? event.id + "|" + norm(event.type) : "";
+    if (key === draftEventKey) return;
+    draftEventKey = key;
+    const request = ++draftRequest;
+    pendingSetlistId = "";
+    manualOverride = false;
+    draftSettings = null;
+    defaultError = "";
+    draftConfig = event?.id ? defaultSettings[norm(event.type)] || null : null;
+    populatePublicSetlistSelect();
+    renderDraftStatus();
+    if (!draftConfig) return;
+    db.collection("karaokeControl").doc(draftConfig.doc).get({source:"server"}).then(snap => {
+      if (request !== draftRequest || currentSessionIdFromControl) return;
+      draftSettings = snap.exists ? snap.data() || {} : {};
+      applyWebsiteDefault();
+    }).catch(error => {
+      if (request !== draftRequest || currentSessionIdFromControl) return;
+      defaultError = "Could not load website default. Choose a public song list manually.";
+      console.warn("Website default setlist unavailable:", error);
+      renderDraftStatus();
+    });
+  }
+
   window.LS26PublicList = {
-    selectionForStart: () => sessionKnown && !currentSessionIdFromControl
-      ? publicSetlists.find(item => item.id === pendingSetlistId) || null : null
+    selectEventDefault,
+    selectionForStart: () => {
+      selectEventDefault(window.getSelectedSessionEvent?.());
+      return sessionKnown && !currentSessionIdFromControl
+        ? publicSetlists.find(item => item.id === pendingSetlistId) || null : null;
+    }
   };
 
 
@@ -103,7 +171,10 @@
           String(a.name).localeCompare(String(b.name), undefined, { sensitivity: "base" })
         );
 
+      setlistsReady = true;
       populatePublicSetlistSelect();
+      applyWebsiteDefault();
+      renderDraftStatus();
     }, error => {
       if (isPermissionDenied(error)) {
         markSetlistsUnavailable("Setlists unavailable on this database");
@@ -125,10 +196,7 @@
       populatePublicSetlistSelect();
 
       if (!currentSessionIdFromControl) {
-        setPublicListStatus(
-          pendingSetlistId ? "Selected for the next session" : "Choose a public song list before starting a session.",
-          !pendingSetlistId
-        );
+        renderDraftStatus();
       } else if (data.setlistName) {
         setPublicListStatus(`Current: ${data.setlistName}`);
       } else if (!currentPublicSetlistId) {
@@ -152,11 +220,12 @@
     const setlist = publicSetlists.find(item => item.id === id) || null;
 
     if (!currentSessionIdFromControl) {
+      // Record the manual choice against the selected event even if settings are still loading.
+      selectEventDefault(window.getSelectedSessionEvent?.());
+      manualOverride = true;
       pendingSetlistId = setlist?.id || "";
-      setPublicListStatus(
-        setlist ? `Selected for next session: ${setlist.name}` : "Choose a public song list before starting a session.",
-        !setlist
-      );
+      populatePublicSetlistSelect();
+      renderDraftStatus();
       return;
     }
     select.disabled = true;
@@ -200,15 +269,20 @@
       const data = doc.exists ? (doc.data() || {}) : {};
       const previousSessionId = currentSessionIdFromControl;
       currentSessionIdFromControl = data.active === false ? "" : (data.sessionId || data.activeSessionId || "");
-      if (!sessionKnown || previousSessionId !== currentSessionIdFromControl) pendingSetlistId = "";
+      if (!sessionKnown || previousSessionId !== currentSessionIdFromControl) {
+        pendingSetlistId = "";
+        draftEventKey = "";
+        draftConfig = null;
+        draftSettings = null;
+        defaultError = "";
+        manualOverride = false;
+        ++draftRequest;
+      }
       sessionKnown = true;
+      if (!currentSessionIdFromControl) selectEventDefault(window.getSelectedSessionEvent?.());
       populatePublicSetlistSelect();
-      setPublicListStatus(
-        currentSessionIdFromControl
-          ? (currentPublicList.setlistName ? `Current: ${currentPublicList.setlistName}` : "No setlist selected")
-          : (pendingSetlistId ? "Selected for the next session" : "Choose a public song list before starting a session."),
-        !currentSessionIdFromControl && !pendingSetlistId
-      );
+      if (currentSessionIdFromControl) setPublicListStatus(currentPublicList.setlistName ? `Current: ${currentPublicList.setlistName}` : "No setlist selected");
+      else renderDraftStatus();
 
       const type = data.sessionType || data.type || "Live Karaoke";
 
