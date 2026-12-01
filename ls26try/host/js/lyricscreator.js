@@ -425,6 +425,153 @@
     });
   }
 
+  function extractLiveSuiteImportSection(text, name) {
+    const escaped = String(name).replace(/[.*+?^$()|[\]\\]/g, "\\  function snapshotEditorState() {
+");
+    const match = String(text || "").match(new RegExp(
+      "\\[" + escaped + "\\]\\s*\\n?([\\s\\S]*?)\\n?\\[\\/" + escaped + "\\]",
+      "i"
+    ));
+    return match ? match[1].trim() : "";
+  }
+
+  function parseLiveSuiteSongImport(text) {
+    const raw = String(text || "").replace(/\\r\\n?/g, "\\n").trim();
+    if (!raw) throw new Error("Clipboard is empty.");
+
+    const firstSection = raw.search(/\\n\\[(?:Song Details|Host Notes|YouTube Links)\\]\\s*/i);
+    const header = (firstSection >= 0 ? raw.slice(0, firstSection) : raw).trim();
+    const fieldAliases = new Map([
+      ["title", "title"],
+      ["artist", "artist"],
+      ["user bpm", "userBpm"],
+      ["bpm", "userBpm"],
+      ["original bpm", "originalBpm"],
+      ["key", "key"],
+      ["capo", "capo"],
+      ["year", "year"],
+      ["time signature", "timeSignature"],
+      ["guitar tuning", "guitarTuning"],
+      ["guitar strings", "guitarStrings"],
+      ["loop slot", "loopSlot"],
+      ["looping", "looping"]
+    ]);
+    const result = {};
+
+    header.split("\\n").forEach(line => {
+      const match = line.match(/^\\s*([^:]+):\\s*(.*?)\\s*$/);
+      if (!match) return;
+      const key = fieldAliases.get(match[1].trim().toLowerCase());
+      if (key) result[key] = match[2].trim();
+    });
+
+    result.songDetails = extractLiveSuiteImportSection(raw, "Song Details");
+    result.hostNotes = extractLiveSuiteImportSection(raw, "Host Notes");
+
+    const youtubeBlock = extractLiveSuiteImportSection(raw, "YouTube Links");
+    result.youtubeLinks = youtubeBlock
+      ? youtubeBlock.split("\\n").map(line => line.trim()).filter(Boolean).map(line => {
+          const divider = line.indexOf("|");
+          const label = divider >= 0 ? line.slice(0, divider).trim() : "";
+          const url = divider >= 0 ? line.slice(divider + 1).trim() : line;
+          return { label, url };
+        }).filter(item => /^https?:\\/\\//i.test(item.url))
+      : [];
+
+    if (!result.title && !result.artist && !result.userBpm && !result.originalBpm &&
+        !result.key && !result.songDetails && !result.hostNotes && !result.youtubeLinks.length) {
+      throw new Error("Clipboard does not look like a LiveSuite Song Import block.");
+    }
+    return result;
+  }
+
+  function applyImportedGuitarTuning(name, stringsText) {
+    const wantedName = String(name || "").trim();
+    const importedStrings = String(stringsText || "").trim()
+      ? String(stringsText).trim().split(/[\\s,]+/).filter(Boolean)
+      : [];
+
+    const preset = wantedName
+      ? guitarTunings.find(item => item.name.toLowerCase() === wantedName.toLowerCase())
+      : null;
+
+    if (preset) {
+      $("guitarTuningSelect").value = preset.name;
+      setTuningStrings(importedStrings.length === 6 ? importedStrings : (preset.strings || getTuningStringsFromInputs()));
+      return;
+    }
+
+    if (importedStrings.length === 6) {
+      $("guitarTuningSelect").value = "Custom";
+      setTuningStrings(importedStrings);
+    }
+  }
+
+  async function pasteLiveSuiteSongDetails() {
+    const button = $("pasteSongDetailsBtn");
+    try {
+      if (!navigator.clipboard?.readText) {
+        throw new Error("Clipboard reading is not available in this browser.");
+      }
+      const imported = parseLiveSuiteSongImport(await navigator.clipboard.readText());
+
+      pushUndoState();
+
+      const setValue = (id, value, transform = v => v) => {
+        if (value === undefined || value === null || String(value).trim() === "") return;
+        const node = $(id);
+        if (node) node.value = transform(String(value).trim());
+      };
+
+      setValue("songTitleInput", imported.title);
+      setValue("artistInput", imported.artist, value => ArtistNames.display(value));
+      setValue("userBpmInput", imported.userBpm);
+      setValue("originalBpmInput", imported.originalBpm);
+      setValue("keyInput", imported.key);
+      setValue("capoInput", imported.capo);
+      setValue("yearInput", imported.year);
+      setValue("timeSignatureInput", imported.timeSignature);
+      setValue("loopSlotInput", imported.loopSlot);
+
+      if (imported.looping !== undefined && String(imported.looping).trim() !== "") {
+        $("loopingInput").value = /^(true|yes|1)$/i.test(String(imported.looping).trim()) ? "true" : "false";
+      }
+
+      if (imported.guitarTuning || imported.guitarStrings) {
+        applyImportedGuitarTuning(imported.guitarTuning, imported.guitarStrings);
+      }
+
+      if (imported.songDetails) $("songDetailsInput").value = imported.songDetails;
+      if (imported.hostNotes) $("hostNoteInput").value = imported.hostNotes;
+
+      if (imported.youtubeLinks.length) {
+        setYoutubeLinks(
+          imported.youtubeLinks.map(item => item.url),
+          imported.youtubeLinks.map(item => item.label)
+        );
+      }
+
+      markDirty();
+      pushUndoState();
+
+      if (button) {
+        const oldText = button.textContent;
+        button.textContent = "✓ PASTED";
+        button.disabled = true;
+        setTimeout(() => {
+          button.textContent = oldText;
+          button.disabled = false;
+        }, 1400);
+      }
+    } catch (error) {
+      console.error("Could not paste LiveSuite song details:", error);
+      await LS26Dialogs.alert(
+        "Could not paste song details. Copy the complete 'LIVESUITE SONG IMPORT v1' block from ChatGPT, then tap PASTE DETAILS again.\\n\\n" +
+        (error?.message || error)
+      );
+    }
+  }
+
   function snapshotEditorState() {
     syncSectionsFromDOM();
     return JSON.stringify({
@@ -2658,6 +2805,7 @@
     $("templatesModal").classList.remove("hidden");
   };
   $("refreshSetlistsBtn").onclick = () => loadSetlistMembership(firebaseId);
+  $("pasteSongDetailsBtn").onclick = () => pasteLiveSuiteSongDetails();
   $("addYoutubeLinkBtn").onclick = () => addYoutubeLink();
   $("guitarTuningSelect").addEventListener("change", () => {
     const preset = guitarTunings.find(item => item.name === $("guitarTuningSelect").value);
