@@ -563,6 +563,15 @@
     return defaultSingerScreenVisibility(section);
   }
 
+  function sectionVisibleOnDrumPrompter(section) {
+    const type = String(section?.type || "lyrics").toLowerCase();
+    if (type === "separator") return false;
+    if (section && Object.prototype.hasOwnProperty.call(section, "visibleOnDrumPrompter")) {
+      return section.visibleOnDrumPrompter === true;
+    }
+    return !["tab","hostnote","host-note"].includes(type);
+  }
+
   function normalizeSection(section) {
     const type = section?.type || "lyrics";
     if (type === "separator") return { type: "separator" };
@@ -578,6 +587,7 @@
       text: stripLegacyMarkerFromText(section.text || ""),
       visibleForTypes: normaliseVisibleForTypes(section),
       visibleOnSingerScreen: sectionVisibleOnSingerScreen(section),
+      visibleOnDrumPrompter: sectionVisibleOnDrumPrompter(section),
       displayAsCard: type === "hostNote" && section.displayAsCard === true,
       pauseMs: Math.max(0, Math.round(Number(section.pauseMs) || 0)),
       scrollSpeedOverride:
@@ -1254,6 +1264,10 @@
             <input type="checkbox" data-visible-singer="${index}" ${sectionVisibleOnSingerScreen(section) ? "checked" : ""}>
             <span>SINGER SCREEN</span>
           </label>
+          <label class="section-visibility-drum" title="Show this section on The Dark Stripes drum prompter">
+            <input type="checkbox" data-visible-drum="${index}" ${sectionVisibleOnDrumPrompter(section) ? "checked" : ""}>
+            <span>DRUM PROMPTER</span>
+          </label>
         </div>
         <button type="button" class="section-copy-btn" data-copy-section="${index}" title="Copy this whole section" aria-label="Copy this whole section">⧉</button>
       </div>`;
@@ -1651,6 +1665,8 @@
 
       const singerBox = strip.querySelector(`[data-visible-singer="${i}"]`);
       if (singerBox) sections[i].visibleOnSingerScreen = singerBox.checked;
+      const drumBox = strip.querySelector(`[data-visible-drum="${i}"]`);
+      if (drumBox) sections[i].visibleOnDrumPrompter = drumBox.checked;
     });
 
     document.querySelectorAll("[data-dash-colour]").forEach(el => {
@@ -2188,7 +2204,7 @@
         const custom = document.querySelector(`[data-title-custom="${index}"]`);
         if (custom) custom.value = getSystemSectionTitleColour(event.target.value);
       }
-    } else if (event.target.matches("[data-note],[data-html],[data-load-collapsed],[data-visible-type],[data-visible-singer],[data-host-note-card],[data-section-pause-seconds],[data-section-scroll-speed]")) {
+    } else if (event.target.matches("[data-note],[data-html],[data-load-collapsed],[data-visible-type],[data-visible-singer],[data-visible-drum],[data-host-note-card],[data-section-pause-seconds],[data-section-scroll-speed]")) {
       syncSectionsFromDOM();
     }
 
@@ -2345,7 +2361,7 @@
       return;
     }
 
-    if (event.target.matches("[data-visible-type],[data-visible-singer]")) {
+    if (event.target.matches("[data-visible-type],[data-visible-singer],[data-visible-drum]")) {
       syncSectionsFromDOM();
       markDirty();
       return;
