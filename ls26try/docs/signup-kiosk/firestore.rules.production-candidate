@@ -818,6 +818,21 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // Private invoice records: never exposed to public websites or members.
+    match /invoices/{invoiceId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.number == invoiceId
+        && request.resource.data.currency == 'EUR'
+        && request.resource.data.status in ['draft', 'issued', 'paid', 'void']
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 50
+        && request.resource.data.totalCents is int
+        && request.resource.data.totalCents >= 0;
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

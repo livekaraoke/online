@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoices · LiveSuite</title>
+<link rel="stylesheet" href="css/admin.css?v=20260910-stage4">
+<link rel="stylesheet" href="css/sidebar.css?v=20260910-stage4">
+<link rel="stylesheet" href="css/sidebar-suite.css?v=20260910-stage4">
+<link rel="stylesheet" href="../shared/theme.css?v=20260929-nav-fit">
+<link rel="stylesheet" href="css/admin-navigation.css?v=20260922-fixes">
+<link rel="stylesheet" href="css/invoices.css?v=20261201-v1">
+</head><body class="admin-body invoices-page">
+<div id="invoiceGate" class="inv-gate" role="status">Checking Admin session…</div>
+<div id="invoiceApp" class="admin-shell" hidden>
+<div id="sidebarContainer"></div>
+<main class="admin-main inv-main">
+<header class="inv-head"><div><div class="inv-eyebrow">BOOKINGS / FINANCE</div><h1>Invoices</h1><p>Create, manage and print performance invoices.</p></div><div class="inv-actions"><button id="invRefresh" type="button">Refresh</button><button id="invNew" class="inv-primary" type="button">+ New invoice</button></div></header>
+<p id="invNotice" class="inv-notice" role="status" aria-live="polite"></p>
+<div class="inv-stats" aria-label="Loaded invoice totals">
+<button type="button" data-filter=""><small>ALL LOADED</small><strong id="invCount">0</strong></button>
+<button type="button" data-filter="draft"><small>DRAFTS</small><strong id="invDrafts">0</strong></button>
+<button type="button" data-filter="issued"><small>OUTSTANDING</small><strong id="invOutstanding">€0.00</strong></button>
+<button type="button" data-filter="paid"><small>PAID</small><strong id="invPaid">€0.00</strong></button>
+<button type="button" data-filter="overdue"><small>OVERDUE</small><strong id="invOverdue">0</strong></button>
+</div>
+<section class="inv-panel" aria-label="Invoice list">
+<div class="inv-toolbar"><label>Search loaded invoices<input id="invSearch" type="search" placeholder="Number, client, project, date"></label><label>Status<select id="invFilter"><option value="">All statuses</option><option value="draft">Draft</option><option value="issued">Issued / outstanding</option><option value="paid">Paid</option><option value="overdue">Overdue</option><option value="void">Void</option></select></label></div>
+<div class="inv-table-wrap"><table class="inv-table"><thead><tr><th>Invoice</th><th>Client / project</th><th>Issued / due</th><th>Status</th><th class="inv-right">Total</th><th>Actions</th></tr></thead><tbody id="invRows"></tbody></table></div>
+<div class="inv-list-foot"><span id="invResult">Loading…</span><button type="button" id="invMore" hidden>Load more</button></div>
+</section>
+</main></div>
+<dialog id="invDialog" class="inv-dialog"><form id="invForm">
+<header class="inv-dialog-head"><div><div class="inv-eyebrow">INVOICE EDITOR</div><h2 id="invEditorTitle">New invoice</h2></div><button id="invClose" type="button" aria-label="Close">✕</button></header>
+<div class="inv-fields">
+<div class="inv-grid inv-four"><label>Invoice number<input id="invNumber" required maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,59}" placeholder="2026-001"></label><label>Issue date<input id="invDate" type="date" required></label><label>Due date<input id="invDue" type="date"></label><label>Status<select id="invStatus"><option value="draft">Draft</option><option value="issued">Issued</option><option value="paid">Paid</option><option value="void">Void</option></select></label></div>
+<div class="inv-grid"><label>Performance / project<input id="invProject" maxlength="160" placeholder="Solo, Live Karaoke, Roxanna…"></label><label>Performance date<input id="invGigDate" type="date"></label></div>
+<div class="inv-booking"><button type="button" id="invBookings">Load bookings</button><label>Link existing gig (optional)<select id="invBooking"><option value="">No linked gig</option></select></label><small>Applying a gig fills the client, performance and fee where available. Review before saving.</small></div>
+<div class="inv-grid"><fieldset><legend>FROM · ISSUER</legend><label>Name / business<input id="invIssuer" required maxlength="200"></label><label>Address<textarea id="invIssuerAddress" rows="2" maxlength="1000"></textarea></label><label>Email<input id="invIssuerEmail" type="email" maxlength="254"></label><label>VAT / tax registration (if applicable)<input id="invIssuerTax" maxlength="120"></label></fieldset>
+<fieldset><legend>BILL TO · CLIENT</legend><label>Client / business<input id="invClient" required maxlength="200"></label><label>Billing address<textarea id="invClientAddress" rows="2" maxlength="1000"></textarea></label><label>Email<input id="invClientEmail" type="email" maxlength="254"></label><label>VAT / tax registration (if applicable)<input id="invClientTax" maxlength="120"></label></fieldset></div>
+<fieldset><legend>ITEMS · EUR</legend><div class="inv-line-head"><span>Description</span><span>Qty</span><span>Unit price €</span><span>VAT %</span><span></span></div><div id="invItems"></div><button id="invAddLine" type="button">+ Add item</button><div class="inv-totals"><div><span>Subtotal</span><strong id="invSubtotal">€0.00</strong></div><div><span>VAT</span><strong id="invVat">€0.00</strong></div><div><span>Total</span><strong id="invTotal">€0.00</strong></div></div></fieldset>
+<div class="inv-grid"><label>Payment instructions<textarea id="invPayment" maxlength="2000" rows="3" placeholder="Bank details, payment terms…"></textarea></label><label>Notes / tax wording<textarea id="invNotes" maxlength="2000" rows="3" placeholder="Optional notes"></textarea></label></div>
+<p class="inv-help">Amounts in EUR. VAT is entered manually per item; 0% does not automatically establish an exemption. Invoice number is fixed once saved.</p>
+<p id="invFormMessage" class="inv-notice" role="status" aria-live="polite"></p>
+</div>
+<footer class="inv-dialog-foot"><button id="invCancel" type="button">Cancel</button><button id="invPreview" type="button">Preview</button><button id="invSave" class="inv-primary" type="submit">Save invoice</button></footer>
+</form></dialog>
+<dialog id="invPreviewDialog" class="inv-preview-dialog"><div class="inv-preview-actions"><button id="invPreviewClose" type="button">Close</button><button id="invPrint" class="inv-primary" type="button">Print / Save PDF</button></div><article id="invPaper" class="inv-paper"></article></dialog>
+<script src="../firebase-projects.js?v=20261201-sidebar-v4"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="js/firebase.js?v=20260910-stage4"></script>
+<script src="../shared/data.js?v=20260910-stage4"></script>
+<script src="js/sidebar.js?v=20261201-count-v3"></script>
+<script src="js/invoices.js?v=20261201-v1"></script>
+</body></html>
