@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id), status=s=>$('status').textContent=s;
 const db=firebase.initializeApp(window.LKFirebaseProjects.PROJECTS.LIVEKARAOKESUITE).firestore();
-const cache=new Map(), pending=new Map(), storageKey='darkstripes-library-v1';
+const cache=new Map(), pending=new Map(), timingCache=new Map(), storageKey='darkstripes-library-v1';
 let ids=new Set(), songs=[], loaded=false, loading=null, mode='library', current=null, currentId='', activeSection=-1, activeLine=-1, unsubscribe=null, epoch=0, liveState=null, livePendingId='', liveErrorId='', staleTimer=0, wake=null;
 let events=[], total=0, meter=4, playing=false, elapsed=0, started=0, tickTimer=0, lastBeat=-1, audio=null, scoreFont=24, timingReady=false;
 const num=(v,d=100)=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):d;
@@ -27,7 +27,7 @@ async function loadLibrary(force=false){
  if(loading)return loading;
  if(loaded&&!force)return;
  loading=(async()=>{
-  if(force){cache.clear();try{sessionStorage.removeItem(storageKey);}catch(_){}}
+  if(force){cache.clear();timingCache.clear();try{sessionStorage.removeItem(storageKey);}catch(_){}}
   let saved=null;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch(_){}
   if(!force&&saved&&Date.now()-saved.at<900000&&Array.isArray(saved.ids)&&Array.isArray(saved.songs)){
    ids=new Set(saved.ids);songs=saved.songs;loaded=true;renderLibrary();return;
@@ -71,16 +71,16 @@ function activate(section,line=-1,force=false){
  if(!force&&section===activeSection&&line===activeLine)return;
  const target=$('score').querySelector('[data-section="'+Number(section)+'"]');if(!target)return;
  $('score').querySelectorAll('.active').forEach(el=>el.classList.remove('active'));target.classList.add('active');
- const rows=[...target.querySelectorAll('.line')], exact=line>=0?rows.find(r=>Number(r.dataset.line)===line&&!r.classList.contains('cue')):null;
+ const rows=[...target.querySelectorAll('.line')], visible=rows.filter(r=>!r.classList.contains('blank')&&($('showChords').checked||!r.classList.contains('chord'))), exact=line>=0?(visible.find(r=>Number(r.dataset.line)===line&&!r.classList.contains('cue'))||visible.find(r=>Number(r.dataset.line)>=line&&!r.classList.contains('cue'))):null;
  if(exact)exact.classList.add('active');activeSection=section;activeLine=line;
  if($('autoFollow').checked||force){const el=exact||target, box=$('score');box.scrollTo({top:box.scrollTop+el.getBoundingClientRect().top-box.getBoundingClientRect().top-50,behavior:'auto'});}
 }
 async function openPractice(id){
  if(!ids.has(id))return;
  setMode('practice');const token=epoch;status('Loading song…');
- try{current=await getSong(id);if(token!==epoch)return;currentId=id;renderScore(current);activate(Number($('score').firstElementChild?.dataset.section||0));status('Practice mode • Independent from LyricView');$('timingStatus').textContent='Loading saved timings…';
- const t=await LS26TimingStore.create({db,document}).load(id,current);if(token!==epoch)return;
- const valid=['VALID','RECONCILED'].includes(t.status);events=[];total=0;meter=num(t.timing?.meter?.beatsPerBar,4);
+ try{const song=await getSong(id);if(token!==epoch)return;current=song;currentId=id;renderScore(current);$('play').disabled=true;activate(Number($('score').firstElementChild?.dataset.section||0));status('Practice mode • Independent from LyricView');$('timingStatus').textContent='Loading saved timings…';
+ let t=timingCache.get(id);if(!t){t=await LS26TimingStore.create({db,document}).load(id,song);if(['VALID','RECONCILED','UNTIMED','PARTIAL','NEEDS_REVIEW'].includes(t.status))timingCache.set(id,t);}if(token!==epoch)return;$('play').disabled=false;
+ const valid=['VALID','RECONCILED'].includes(t.status);events=[];total=0;meter=num(t.timing?.meter?.beatsPerBar,4)*4/num(t.timing?.meter?.beatUnit,4);
  if(valid){for(const event of t.timing.events){events.push({start:total,end:total+event.durationBeats,...event.sourceAnchor});total+=event.durationBeats;}}
  timingReady=valid&&total>0;$('timingStatus').textContent=timingReady?'Saved timing • Auto-follow':'No complete timing • Manual section navigation';}
  catch(e){if(token===epoch)status('Song unavailable: '+e.message);}
@@ -90,9 +90,10 @@ function livePhase(s){const age=Date.now()-Number(s.updatedAtMs||0);if(s.playing
 async function handleLive(s,token){
  if(token!==epoch||mode!=='live')return;
  liveState=s;
- if(!s||!s.songId){clearPlayer();status('Waiting for LyricView…');return;}
- if(!ids.has(s.songId)){clearPlayer();status('Current LyricView song is outside The Dark Stripes setlist.');return;}
+ if(!s||!s.songId){liveErrorId='';clearPlayer();status('Waiting for LyricView…');return;}
+ if(!ids.has(s.songId)){liveErrorId='';clearPlayer();status('Current LyricView song is outside The Dark Stripes setlist.');return;}
  if(currentId!==s.songId){
+  if(liveErrorId!==s.songId)liveErrorId='';
   if(livePendingId===s.songId||liveErrorId===s.songId)return;
   livePendingId=s.songId;clearPlayer();status('Loading live song…');
   try{const song=await getSong(s.songId);if(token!==epoch||liveState?.songId!==s.songId)return;current=song;currentId=s.songId;renderScore(song);}
@@ -102,7 +103,7 @@ async function handleLive(s,token){
  if(token!==epoch||liveState?.songId!==currentId)return;
  const latest=liveState;$('bpm').textContent=Math.round(num(latest.bpm,bpm(current)));$('livePhase').textContent=livePhase(latest);
  status(latest.syncEnabled===false?'Live song connected • LyricView scroll sync is off.':latest.playing&&Date.now()-Number(latest.updatedAtMs||0)>10000?'Waiting for fresh LyricView updates…':'Live Follow • Read-only');
- if(latest.syncEnabled!==false&&latest.sync&&Number.isInteger(latest.sync.sourceIndex))activate(latest.sync.sourceIndex,Number(latest.sync.activeLineIndex??latest.sync.currentLyricLineIndex??-1));else if(activeSection<0)activate(Number($('score').firstElementChild?.dataset.section||0));
+ if(latest.syncEnabled!==false&&latest.sync&&Number.isInteger(latest.sync.sourceIndex)){const sync=latest.sync;let line=Number(sync.activeLineIndex??-1);if(line<0)line=Number(sync.currentLyricLineIndex??-1);if(line<0&&Number.isFinite(sync.sectionProgress)){const rows=[...$('score').querySelectorAll('[data-section="'+sync.sourceIndex+'"] .line.lyric')];const row=rows[Math.min(rows.length-1,Math.max(0,Math.floor(sync.sectionProgress*rows.length)))];if(row)line=Number(row.dataset.line);}activate(sync.sourceIndex,line);}else if(activeSection<0)activate(Number($('score').firstElementChild?.dataset.section||0));
 }
 async function live(){setMode('live');const token=epoch;status('Connecting to LyricView…');try{await loadLibrary();if(token!==epoch)return;unsubscribe=db.collection('karaokeControl').doc('liveLyrics').onSnapshot(doc=>{const d=doc.data();void handleLive(d?.reset||!d?.singerV3?null:d.singerV3,token);},e=>{if(token===epoch)status('Live connection unavailable: '+e.message);});staleTimer=setInterval(checkStale,1000);}catch(e){if(token===epoch)status('Live Follow unavailable: '+e.message);}}
 function jump(delta){const sections=[...$('score').querySelectorAll('.section')], index=sections.findIndex(el=>Number(el.dataset.section)===activeSection);const el=sections[Math.max(0,Math.min(sections.length-1,index+delta))];if(!el)return;const n=Number(el.dataset.section);if(timingReady){const e=events.find(e=>e.sectionIndex===n);if(e){elapsed=e.start*60000/num($('tempoInput').value);started=performance.now();lastBeat=-1;}}activate(n,-1,true);}
@@ -119,7 +120,7 @@ $('tempoInput').onchange=()=>{const old=Number($('bpm').textContent)||100;const 
 $('sound').onchange=()=>{if($('sound').checked)try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();void audio.resume();}catch(_){}};
 $('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);$('back').onclick=()=>library();$('libraryMode').onclick=()=>library();$('liveMode').onclick=live;$('refresh').onclick=()=>library(true);$('search').oninput=renderLibrary;
 $('resumeFollow').onclick=()=>{$('autoFollow').checked=true;activate(activeSection,activeLine,true);};
-$('showChords').onchange=()=>{$('score').classList.toggle('hide-chords',!$('showChords').checked);$('score').classList.toggle('show-chords',$('showChords').checked);};
+$('showChords').onchange=()=>{$('score').classList.toggle('hide-chords',!$('showChords').checked);$('score').classList.toggle('show-chords',$('showChords').checked);if(activeSection>=0)activate(activeSection,activeLine,true);};
 function font(delta){scoreFont=Math.min(48,Math.max(14,scoreFont+delta));document.documentElement.style.setProperty('--score',scoreFont+'px');try{localStorage.setItem('darkstripes-font',String(scoreFont));}catch(_){}}
 try{scoreFont=Math.max(14,Math.min(48,num(localStorage.getItem('darkstripes-font'),24)));}catch(_){}font(0);
 $('smaller').onclick=()=>font(-2);$('larger').onclick=()=>font(2);
