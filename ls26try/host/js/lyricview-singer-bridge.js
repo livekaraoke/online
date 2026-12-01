@@ -35,7 +35,7 @@
   function buildSync(){
     if(!syncEnabled())return null;
     const timed=followOn()?window.LS26TimedView?.snapshot?.():null;
-    if(timed?.event){const {sectionIndex,lineIndex}=timed.event.sourceAnchor,target=lyricTargetForChord(sectionIndex,lineIndex);return{sourceIndex:sectionIndex,activeLineIndex:lineIndex,currentLyricLineIndex:target.lineIndex,currentLyricText:target.text,sectionProgress:Number(timed.progress||0),progressRatePerMs:0,followOn:true,updatedAtMs:Date.now()};}
+    if(timed?.event){const {sectionIndex,lineIndex}=timed.event.sourceAnchor,target=lyricTargetForChord(sectionIndex,lineIndex),physicalBeat=window.LS26Click?.driver?.()?.snapshot?.()?.beat,logicalBeat=Number.isFinite(physicalBeat)&&!timed.improvHeld&&!timed.manual&&!countInActive?Math.max(0,physicalBeat-(Number(timed.timingOffset)||0)):null;return{sourceIndex:sectionIndex,activeLineIndex:lineIndex,currentLyricLineIndex:target.lineIndex,currentLyricText:target.text,sectionProgress:Number(timed.progress||0),progressRatePerMs:0,followOn:true,logicalBeat,improvHeld:Boolean(timed.improvHeld),updatedAtMs:Date.now()};}
     if(countInActive)return firstLyricSync();
     const sections=visibleSections(),anchor=performanceAnchor(),activeChord=document.querySelector('.ls26-active-chord[data-ls26-section-index]');let active=null,sourceIndex=-1,activeLineIndex=-1,currentLyricLineIndex=-1,currentLyricText='';
     if(activeChord){sourceIndex=Number(activeChord.dataset.ls26SectionIndex);activeLineIndex=Number(activeChord.dataset.ls26LineIndex);active=sections.find(el=>Number(el.dataset.sectionIndex)===sourceIndex)||null;const target=lyricTargetForChord(sourceIndex,activeLineIndex);currentLyricLineIndex=target.lineIndex;currentLyricText=target.text;}
