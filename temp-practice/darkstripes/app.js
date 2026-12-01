@@ -118,8 +118,7 @@ function stopSmooth(){if(scrollFrame)cancelAnimationFrame(scrollFrame);scrollFra
 function scrollAnchor(){
  const box=$('score'),y=box.getBoundingClientRect().top+Math.min(100,box.clientHeight*.2);
  let active=null;for(const card of box.querySelectorAll('.section')){if(!active)active=card;if(card.getBoundingClientRect().top<=y+1)active=card;else break;}
- if(active){let line=-1;for(const r of active.querySelectorAll('.line:not([hidden])')){if(r.getClientRects().length&&r.getBoundingClientRect().top<=y+1&&r.dataset.line!==undefined)line=Number(r.dataset.line);}
- activate(Number(active.dataset.section),line,false,true);}
+ if(active)activate(Number(active.dataset.section),-1,false,true);
 }
 function startSmooth(){stopSmooth();const box=$('score');scrollY=lastWrittenScroll=box.scrollTop;
  function frame(now){if(!playing||mode!=='practice'||scrollKind!=='scroll'){stopSmooth();return;}const dt=scrollLast?Math.min(100,now-scrollLast):0;scrollLast=now;
@@ -260,6 +259,8 @@ function renderScore(song){
  applyLyrics();$('player').hidden=false;$('score').scrollTop=0;activeSection=-1;activeLine=-1;lastProgressKey='';
 }
 function activate(section,line=-1,force=false,noScroll=false){
+ // Smooth practice scrolling highlights sections only, including after display changes.
+ if(mode==='practice'&&scrollKind==='scroll')line=-1;
  if(!force&&section===activeSection&&line===activeLine)return;
  const target=$('score').querySelector('[data-section="'+Number(section)+'"]');if(!target){$('score').querySelectorAll('.active').forEach(el=>el.classList.remove('active'));activeSection=section;activeLine=-1;showProgress(section);return;}
  $('score').querySelectorAll('.active').forEach(el=>el.classList.remove('active'));target.classList.add('active');
