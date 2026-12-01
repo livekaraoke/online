@@ -55,7 +55,10 @@
 <label><input id="perfTimingVerified" type="checkbox"> I checked that usable timing is saved</label>
 </div><p>Crowd function (host tags, not inferred ratings)</p><div class="creator-meta-grid"><label style="min-height:44px"><input type="checkbox" data-crowd-tag="warm-up"> Warm-up</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="singalong"> Singalong</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="high energy"> High Energy</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="medium energy"> Medium Energy</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="chill"> Chill</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="crowd participation"> Crowd Participation</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="danceable"> Danceable</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="big finish"> Big Finish</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="reliable favourite"> Reliable Favourite</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="request favourite"> Request Favourite</label></div><small>Timing is stored separately. Checking timing requires host verification; the Library does not query every timing document.</small></details>
 <section class="panel creator-meta">
-      <h3>SONG DETAILS</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <h3 style="margin:0">SONG DETAILS</h3>
+        <button id="pasteSongDetailsBtn" class="btn ghost" type="button" title="Paste a LiveSuite Song Import block from ChatGPT">📋 PASTE DETAILS</button>
+      </div>
       <div class="creator-meta-grid">
         <label>Title *<input id="songTitleInput"></label>
         <label>Artist *<input id="artistInput"></label>
@@ -267,6 +270,6 @@
   <script src="../shared/performance-tempo.js?v=20260925-live-click"></script>
   <script src="../shared/section-content.js?v=20260922-clean-sections"></script>
   <script data-ls26-settings="1" src="../shared/app-settings.js?v=20261127-compact-nav-v13"></script>
-  <script src="js/lyricscreator.js?v=20261201-drum-visibility-v1"></script>
+  <script src="js/lyricscreator.js?v=20261202-song-import-v1"></script>
 <script src="../shared/shell.js?v=20261127-compact-nav-v13"></script><script src="../shared/inbox.js?v=20260925-artist-names"></script><script src="../shared/session-ui.js?v=20261127-demo-songs-v20"></script><script src="../shared/performance.js?v=20260925-live-click"></script></body>
 </html>
