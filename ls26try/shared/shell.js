@@ -98,22 +98,62 @@
     let collapsed=false;
     try{collapsed=localStorage.getItem(navPreference)==='1';}catch(_){}
     setCollapsed(collapsed);
-    collapse.onclick=()=>{closeMenu();setCollapsed(!nav.classList.contains('is-nav-collapsed'),true);};
+    collapse.onclick=()=>{closeMenu();closeShortcuts();setCollapsed(!nav.classList.contains('is-nav-collapsed'),true);};
     let stack=$('ls26StickyHeader');
     if(!stack){stack=document.createElement('div');stack.id='ls26StickyHeader';document.body.prepend(stack);}
     stack.append(nav);const status=$('topStatusContainer');if(status)stack.append(status);
     new ResizeObserver(()=>document.documentElement.style.setProperty('--ls-header-h',stack.getBoundingClientRect().height+'px')).observe(stack);
-    const menu=document.createElement('div');menu.id='ls26HostMenu';menu.hidden=true;menu.innerHTML='<button id="ls26HostModeOpen" type="button">Host Mode · Admin dashboard</button><button id="ls26InboxOpen" type="button">▣ Inbox</button><button id="ls26UpdatesOpen" type="button">✎ App Updates</button><button id="ls26ReminderOpen" type="button">☑ Add Reminder</button><button id="ls26SettingsOpen" type="button">⚙ App Settings</button>';document.body.append(menu);
+    const menu=document.createElement('div');menu.id='ls26HostMenu';menu.hidden=true;menu.innerHTML='<button id="ls26HostModeOpen" type="button">Host Mode · Admin dashboard</button><button id="ls26InboxOpen" type="button">▣ Inbox</button><button id="ls26UpdatesOpen" type="button">✎ App Updates</button><button id="ls26ReminderOpen" type="button">☑ Add Reminder</button><button id="ls26SettingsOpen" type="button">⚙ App Settings</button>';document.body.append(menu);for(const [label,path] of [['Setlists','host/setlist-editor.html'],['Signup Kiosk','requests.html']].reverse()){const item=document.createElement('button');item.type='button';item.textContent=label;item.onclick=()=>{closeMenu();location.href=url(path);};menu.prepend(item);}
+
+    // Keep the existing Signup Kiosk shortcut, swap its position with
+    // Setlists, and turn the latter into a two-destination dropdown.
+    const setlistsLink=[...nav.querySelectorAll('a[href]')].find(link=>link.href===url('host/setlist-editor.html'));
+    const kioskLink=[...nav.querySelectorAll('a[href]')].find(link=>link.href===url('requests.html'));
+    const shortcuts=document.createElement('div');shortcuts.id='ls26ShortcutMenu';shortcuts.hidden=true;shortcuts.setAttribute('aria-label','Setlists and Signup Kiosk');
+    let shortcutToggle=null;
+    if(setlistsLink&&kioskLink){
+      kioskLink.setAttribute('aria-label','Signup Kiosk');kioskLink.title='Signup Kiosk';
+      setlistsLink.before(kioskLink);
+      shortcutToggle=document.createElement('button');shortcutToggle.type='button';shortcutToggle.id='ls26ShortcutToggle';shortcutToggle.className=setlistsLink.className;
+      shortcutToggle.setAttribute('aria-label','Setlists and Signup Kiosk');shortcutToggle.title='Setlists / Signup Kiosk';shortcutToggle.setAttribute('aria-expanded','false');shortcutToggle.setAttribute('aria-controls',shortcuts.id);
+      if(setlistsLink.hasAttribute('aria-current'))shortcutToggle.setAttribute('aria-current','page');
+      shortcutToggle.innerHTML=setlistsLink.innerHTML;setlistsLink.replaceWith(shortcutToggle);
+      const shortStyle=document.createElement('style');shortStyle.textContent=`
+        #ls26ShortcutMenu{position:fixed;z-index:6000;width:min(210px,calc(100vw - 16px));box-sizing:border-box;padding:5px;background:var(--ls-panel,#071e2b);border:1px solid var(--ls-border,#315769);border-radius:8px;box-shadow:0 8px 24px #0007}
+        #ls26ShortcutMenu[hidden]{display:none!important}
+        #ls26ShortcutMenu a{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 10px;box-sizing:border-box;color:var(--ls-text,#e3f0f7);text-decoration:none;font-size:14px;font-weight:650;border-radius:5px}
+        #ls26ShortcutMenu a+a{border-top:1px solid var(--ls-border,#315769)}
+        #ls26ShortcutMenu a:hover,#ls26ShortcutMenu a:focus-visible{background:var(--ls-soft,#103545);color:var(--ls-accent,#55d4ec)}
+        #ls26ShortcutMenu svg{width:20px;height:20px;flex:none}
+        #ls26ShortcutToggle[aria-expanded="true"]{border-color:var(--ls-accent,#55d4ec)!important;color:var(--ls-accent,#55d4ec)!important}
+        @media(max-width:640px){html body #ls26StickyHeader>.ls26-nav.ls26-compact-nav.ls26-priority-nav>#ls26ShortcutToggle,html body #ls26StickyHeader>.ls26-nav.ls26-compact-nav.ls26-priority-nav.is-nav-collapsed>#ls26ShortcutToggle{display:none!important}}
+      `;document.head.append(shortStyle);
+      for(const [label,source] of [['Setlists',setlistsLink],['Signup Kiosk',kioskLink]]){
+        const link=document.createElement('a');link.href=source.href;
+        const glyph=source.querySelector('svg,.ls26-nav-icon');if(glyph)link.append(glyph.cloneNode(true));
+        const name=document.createElement('span');name.textContent=label;link.append(name);
+        link.addEventListener('click',()=>closeShortcuts());shortcuts.append(link);
+      }
+      document.body.append(shortcuts);
+      shortcutToggle.onclick=()=>{
+        if(!shortcuts.hidden){closeShortcuts();return;}
+        closeMenu();shortcuts.hidden=false;shortcutToggle.setAttribute('aria-expanded','true');
+        const rect=shortcutToggle.getBoundingClientRect();shortcuts.style.top=(rect.bottom+5)+'px';
+        shortcuts.style.left=Math.max(8,Math.min(rect.right-shortcuts.offsetWidth,window.innerWidth-shortcuts.offsetWidth-8))+'px';
+        shortcuts.querySelector('a').focus({preventScroll:true});
+      };
+    }
+    function closeShortcuts(){shortcuts.hidden=true;shortcutToggle?.setAttribute('aria-expanded','false');}
     function closeMenu(){menu.hidden=true;$('ls26More').setAttribute('aria-expanded','false');}
-    $('ls26More').onclick=()=>{menu.hidden=!menu.hidden;$('ls26More').setAttribute('aria-expanded',String(!menu.hidden));const rect=nav.getBoundingClientRect();menu.style.top=(rect.bottom+4)+'px';if(!menu.hidden)menu.querySelector('button').focus();};
+    $('ls26More').onclick=()=>{closeShortcuts();menu.hidden=!menu.hidden;$('ls26More').setAttribute('aria-expanded',String(!menu.hidden));const rect=nav.getBoundingClientRect();menu.style.top=(rect.bottom+4)+'px';if(!menu.hidden)menu.querySelector('button').focus();};
     $('ls26HostModeOpen').onclick=()=>{closeMenu();location.href=url('admin-new/admin.html');};
     $('ls26InboxOpen').onclick=()=>{closeMenu();openInbox();};
     $('ls26UpdatesOpen').onclick=()=>{closeMenu();window.LS26.openAppUpdates();};
     $('ls26ReminderOpen').onclick=()=>{closeMenu();window.LS26.openReminder();};
     $('ls26SettingsOpen').onclick=()=>{closeMenu();location.href=url('admin-new/app-settings.html');};
-    document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!$('ls26More').contains(e.target))closeMenu();});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){closeMenu();$('ls26More').focus();}});
-    window.addEventListener('resize',closeMenu);
+    document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!$('ls26More').contains(e.target))closeMenu();if(!shortcuts.contains(e.target)&&!shortcutToggle?.contains(e.target))closeShortcuts();});
+    document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!shortcuts.hidden){closeShortcuts();shortcutToggle?.focus();}else if(!menu.hidden){closeMenu();$('ls26More').focus();}});
+    window.addEventListener('resize',()=>{closeMenu();closeShortcuts();});
     const notesScript=document.createElement('script');notesScript.src=url('shared/app-updates.js?v=20260930-release-preview-v2');document.head.append(notesScript);
     window.LS26.openAppUpdates=()=>toast('App Updates is loading. Please try again.');
     window.LS26.openReminder=()=>toast('Reminders is loading. Please try again.');
