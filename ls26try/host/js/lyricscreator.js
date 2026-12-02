@@ -548,7 +548,8 @@
 
   function makeImportedSection(typeValue, titleValue, contentValue, options = {}) {
     const content = trimBlankImportLines(contentValue);
-    const type = normaliseImportedSectionType(typeValue, content);
+    const inferredType = !String(typeValue || "").trim() && /\bTAB\b/i.test(String(titleValue || "")) ? "tab" : typeValue;
+    const type = normaliseImportedSectionType(inferredType, content);
     if (type === "separator") return { type:"separator" };
 
     const title = String(titleValue || (
@@ -585,7 +586,7 @@
         meta.title,
         content,
         {
-          visibleForTypes: splitImportList(meta.visibleFor || meta.visibleForTypes),
+          visibleForTypes: (meta.visibleFor || meta.visibleForTypes) ? splitImportList(meta.visibleFor || meta.visibleForTypes) : null,
           visibleOnSingerScreen: parseImportBoolean(meta.singerScreen),
           visibleOnDrumPrompter: parseImportBoolean(meta.drumPrompter)
         }
