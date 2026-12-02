@@ -32,13 +32,37 @@
   }
   window.LS26Dialogs={fadeClose,alert:message=>ask('alert',message),choose:(message,options)=>ask('choice',message,'',options),confirm:(message,options)=>ask('confirm',message,'',options),prompt:(message,initial)=>ask('prompt',message,initial)};
   const overlays='dialog,.confirm-modal,.suite-modal,.admin-modal,.creator-modal,.session-modal,.events-modal,.venues-modal,.signup-modal,.custom-dialog,[role="dialog"]';
+  // A popup can provide its own header X (or explicitly mark a close control
+  // with data-dialog-close). Only create a fallback when none exists.
+  // Footer Cancel/Close actions do not count as header close controls.
+  function ownControls(modal){
+    return [...modal.querySelectorAll('button,[role="button"],[data-dialog-close]')].filter(control=>
+      control.closest(overlays)===modal&&!control.closest('.ls26-modal-close-bar'));
+  }
+  function isNativeClose(control){
+    if(control.hasAttribute('data-dialog-close'))return true;
+    const label=(control.textContent||'').trim();
+    if(/^[×✕✖✗✘⨉⨯x]$/i.test(label))return true;
+    const hint=[control.id,control.getAttribute('class'),control.getAttribute('aria-label'),control.getAttribute('title'),control.getAttribute('data-action')].filter(Boolean).join(' ');
+    if(!/close|dismiss/i.test(hint))return false;
+    if(!label)return true;
+    const header=control.closest('header,[class*="-head"],[class*="_head"],[class*="header"],[class*="Header"]');
+    return Boolean(header&&/^(close|dismiss)(?:\s.*)?$/i.test(label));
+  }
   function enhance(modal){
-    if(modal.dataset.ls26Close)return;
     const panel=modal.tagName==='DIALOG'?modal:(modal.querySelector('.suite-modal-box,.admin-modal-box,.creator-modal-box,.session-modal-box,.events-modal-card,.venues-modal-card,.signup-box,.dialog-box')||modal.firstElementChild);
     if(!panel)return;
-    // Admin event and venue modal headers already have a wired close button.
-    if(panel.querySelector('.events-modal-head button[aria-label="Close"], .venues-modal-head button[aria-label="Close"]')){
+    const bars=[...panel.children].filter(child=>child.classList.contains('ls26-modal-close-bar'));
+    if(ownControls(modal).some(isNativeClose)){
+      bars.forEach(bar=>bar.remove());
       modal.dataset.ls26Close='native';
+      return;
+    }
+    // Reconcile rather than relying on a one-time flag: a header can be
+    // rendered asynchronously, or a popup can replace its contents.
+    if(bars.length){
+      bars.slice(1).forEach(bar=>bar.remove());
+      modal.dataset.ls26Close='true';
       return;
     }
     modal.dataset.ls26Close='true';
@@ -46,13 +70,27 @@
     const x=document.createElement('button');x.type='button';x.className='ls26-modal-x';x.textContent='×';x.setAttribute('aria-label','Close dialog');bar.append(x);panel.prepend(bar);
     x.onclick=()=>{
       if(modal.tagName==='DIALOG'){fadeClose(modal);return;}
-      // Invoke the existing cancellation handler so pending confirmation Promises resolve.
-      const cancel=[...modal.querySelectorAll('button')].find(b=>b!==x&&(/cancel|close/i.test(b.id+' '+b.className+' '+(b.getAttribute('aria-label')||''))||/^(cancel|close|back|no)$/i.test(b.textContent.trim())));
+      // Preserve existing cancellation handlers and their Promise resolution.
+      const cancel=ownControls(modal).find(b=>/cancel|close/i.test(b.id+' '+b.getAttribute('class')+' '+(b.getAttribute('aria-label')||''))||/^(cancel|close|back|no)$/i.test(b.textContent.trim()));
       if(cancel){cancel.click();return;}modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');
     };
   }
-  function scan(root){if(root.nodeType!==1)return;if(root.matches(overlays))enhance(root);root.querySelectorAll(overlays).forEach(enhance);}
-  const start=()=>{scan(document.body);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(scan))).observe(document.body,{subtree:true,childList:true});};
+  function scan(root,modals){
+    if(root.nodeType!==1)return;
+    const owner=root.closest(overlays);if(owner)modals.add(owner);
+    root.querySelectorAll(overlays).forEach(modal=>modals.add(modal));
+  }
+  const start=()=>{
+    const initial=new Set();scan(document.body,initial);initial.forEach(enhance);
+    new MutationObserver(records=>{
+      const modals=new Set();
+      for(const record of records){
+        const owner=record.target.closest?.(overlays);if(owner)modals.add(owner);
+        record.addedNodes.forEach(node=>scan(node,modals));
+      }
+      modals.forEach(modal=>{if(modal.isConnected)enhance(modal);});
+    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','title','data-dialog-close']});
+  };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
