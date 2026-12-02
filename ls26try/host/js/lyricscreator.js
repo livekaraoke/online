@@ -434,7 +434,7 @@
     if (start < 0) return "";
     const contentStart = start + open.length;
     const finish = lower.indexOf(close.toLowerCase(), contentStart);
-    return raw.slice(contentStart, finish < 0 ? raw.length : finish).trim();
+    return trimBlankImportLines(raw.slice(contentStart, finish < 0 ? raw.length : finish));
   }
 
   function extractLiveSuiteTaggedBlocks(text, name) {
@@ -486,6 +486,7 @@
       ["genre","genre"],
       ["energy","energy"],
       ["reliability","reliability"],
+      ["vocal difficulty","vocalDifficulty"],
       ["suitable acts","performanceMode"],
       ["performance mode","performanceMode"],
       ["set position","setPosition"],
@@ -524,7 +525,7 @@
   }
 
   function importTextToHtml(value) {
-    return esc(trimBlankImportLines(value));
+    return esc(trimBlankImportLines(value)).replace(/\n/g, "<br>");
   }
 
   function normaliseImportedSectionType(value, content) {
@@ -742,6 +743,7 @@
     setValue("perfGenre", imported.genre);
     setImportedSelectValue("perfEnergy", imported.energy);
     setImportedSelectValue("perfReliability", imported.reliability);
+    setImportedSelectValue("perfVocalDifficulty", imported.vocalDifficulty);
     setValue("perfMode", imported.performanceMode);
     setValue("perfPosition", imported.setPosition);
     if (!$("perfVenueFit")?.disabled) setValue("perfVenueFit", imported.venueFit);
@@ -786,6 +788,7 @@
 
     updateCapoColour();
     applySongValueColours();
+    updateEditingStatus();
   }
 
   function applyImportedSongSections(importedSections, mode = "replace") {
@@ -876,6 +879,7 @@
       "Current Guitar Strings: " + (Array.isArray(tuning.strings) ? tuning.strings.join(" ") : ""),
       "Current Genre(s): " + ($("perfGenre")?.value.trim() || "Unknown"),
       "Current Energy: " + ($("perfEnergy")?.value || "Unknown"),
+      "Current Vocal Difficulty: " + ($("perfVocalDifficulty")?.value || "Unknown"),
       "Current Reliability: " + ($("perfReliability")?.value || "Unknown"),
       "Current Suitable Acts: " + ($("perfMode")?.value.trim() || "Unknown"),
       "Current Set Position: " + ($("perfPosition")?.value.trim() || "Unknown"),
@@ -903,7 +907,7 @@
       "Research/verify year, original BPM, key, time signature and normal guitar tuning/capo where possible.",
       "Key should be my performance key if a target key is specified; mention the original key in Song Details or Host Notes when different.",
       "User BPM is the BPM I should use live; Original BPM is the recording tempo.",
-      "Fill Genre(s), Energy (low/medium/high), Reliability, Suitable Acts, Set Position, Venue Fit, Duration Seconds where reasonably useful.",
+      "Fill Genre(s), Energy (low/medium/high), Vocal Difficulty (easy/medium/hard), Suitable Acts, Set Position, Venue Fit, Duration Seconds where reasonably useful. Leave Reliability and Loop Slot blank unless the host supplied them.",
       "Fill Crowd Function only with useful LiveSuite tags such as warm-up, singalong, high energy, medium energy, chill, crowd participation, danceable, big finish, reliable favourite, request favourite.",
       "Do not mark timing as verified. Timing Required can be yes/no, but verification remains manual.",
       "Song Details should be short notable facts/meaning/context I can sometimes say to the audience.",
@@ -923,6 +927,7 @@
       "Genres: Rock, Alternative",
       "Energy: medium",
       "Reliability: high",
+      "Vocal Difficulty: medium",
       "Suitable Acts: Solo, Roxanna",
       "Set Position: mid-set, closer",
       "Venue Fit: Optional short host note",
@@ -997,6 +1002,7 @@
 
   async function applyLyricsImport(text, mode) {
     const structured = parseStructuredImportSections(text);
+    if (!structured.length && /\[Sections\]|LIVESUITE SONG IMPORT/i.test(text)) throw new Error("No valid structured sections found. Use ALL-IN-ONE or paste raw lyrics only.");
     const importedSections = structured.length ? structured : parseRawImportSections(text);
     pushUndoState();
     applyImportedSongSections(importedSections, mode);
@@ -1040,6 +1046,7 @@
         genre: $("perfGenre")?.value || "",
         energy: $("perfEnergy")?.value || "",
         reliability: $("perfReliability")?.value || "",
+        vocalDifficulty: $("perfVocalDifficulty")?.value || "",
         mode: $("perfMode")?.value || "",
         position: $("perfPosition")?.value || "",
         duration: $("perfDuration")?.value || "",
@@ -1091,6 +1098,7 @@
       if ($("perfGenre")) $("perfGenre").value = state.performance.genre || "";
       if ($("perfEnergy")) $("perfEnergy").value = state.performance.energy || "";
       if ($("perfReliability")) $("perfReliability").value = state.performance.reliability || "";
+      if ($("perfVocalDifficulty")) $("perfVocalDifficulty").value = state.performance.vocalDifficulty || "";
       if ($("perfMode")) $("perfMode").value = state.performance.mode || "";
       if ($("perfPosition")) $("perfPosition").value = state.performance.position || "";
       if ($("perfDuration")) $("perfDuration").value = state.performance.duration || "";
@@ -2442,6 +2450,7 @@
     await Promise.all([loadSectionTitleDefaults(), loadEventTypes(), loadGuitarTunings()]);
     if (!firebaseId) {
       sections = [makeSection("lyrics")];
+      const inbox=new URLSearchParams(location.search);if(inbox.has("inboxId")){$("songTitleInput").value=inbox.get("inboxTitle")||"";$("artistInput").value=inbox.get("inboxArtist")||"";}
       updateEditingStatus();
       render();
       dirty = false;
@@ -2456,8 +2465,8 @@
     }
 
     loadedSong = doc.data() || {};
-    for(const [field,id]of Object.entries({genre:'perfGenre',energy:'perfEnergy',reliability:'perfReliability',performanceMode:'perfMode',setPosition:'perfPosition',durationSeconds:'perfDuration',venueFit:'perfVenueFit'}))if($(id))$(id).value=Array.isArray(loadedSong[field])?loadedSong[field].join(', '):loadedSong[field]||'';
-    for(const [field,id]of [['energy','perfEnergy'],['reliability','perfReliability']]){const node=$(id),value=loadedSong[field];if(node&&value&&![...node.options].some(o=>o.value===value)){const option=document.createElement('option');option.value=value;option.textContent=value+' (existing tag)';node.append(option);node.value=value;}}
+    for(const [field,id]of Object.entries({genre:'perfGenre',energy:'perfEnergy',reliability:'perfReliability',vocalDifficulty:'perfVocalDifficulty',performanceMode:'perfMode',setPosition:'perfPosition',durationSeconds:'perfDuration',venueFit:'perfVenueFit'}))if($(id))$(id).value=Array.isArray(loadedSong[field])?loadedSong[field].join(', '):loadedSong[field]||'';
+    for(const [field,id]of [['energy','perfEnergy'],['reliability','perfReliability'],['vocalDifficulty','perfVocalDifficulty']]){const node=$(id),value=loadedSong[field];if(node&&value&&![...node.options].some(o=>o.value===value)){const option=document.createElement('option');option.value=value;option.textContent=value+' (existing tag)';node.append(option);node.value=value;}}
     if($('perfVenueFit')&&loadedSong.venueFit&&typeof loadedSong.venueFit==='object'){$('perfVenueFit').disabled=true;$('perfVenueFit').value='Structured venue fit retained';}
     for(const [field,id]of Object.entries({chordsRequired:'perfChordsRequired',timingRequired:'perfTimingRequired',timingVerified:'perfTimingVerified'}))if($(id))$(id).checked=loadedSong[field]===true;
     if($('perfLyricsNA'))$('perfLyricsNA').checked=loadedSong.lyricsApplicable===false;
@@ -2544,8 +2553,8 @@
     const id = firebaseId || `${title}${artist}`.toLowerCase().replace(/[^a-z0-9]/g, "");
     const data = {
       // Preserve metadata not owned by this editor, including legacy tag formats.
-      ...Object.fromEntries(['vibe','genres','reliabilityScore','energyPeak','setFrequency'].filter(k=>loadedSong?.[k]!==undefined).map(k=>[k,loadedSong[k]])),
-      genre:$('perfGenre')?.value||'',energy:$('perfEnergy')?.value||'',reliability:$('perfReliability')?.value||'',
+      ...Object.fromEntries(['vibe','genres','reliabilityScore','energyPeak','setFrequency','metadataManager'].filter(k=>loadedSong?.[k]!==undefined).map(k=>[k,loadedSong[k]])),
+      genre:$('perfGenre')?.value||'',energy:$('perfEnergy')?.value||'',reliability:$('perfReliability')?.value||'',vocalDifficulty:$('perfVocalDifficulty')?.value||'',
       performanceMode:LS26Intelligence.values($('perfMode')?.value),setPosition:LS26Intelligence.values($('perfPosition')?.value),venueFit:$('perfVenueFit')?.disabled?loadedSong.venueFit:$('perfVenueFit')?.value||'',durationSeconds:Number($('perfDuration')?.value)||null,
       lyricsApplicable:!$('perfLyricsNA')?.checked,chordsRequired:!!$('perfChordsRequired')?.checked,timingRequired:!!$('perfTimingRequired')?.checked,timingVerified:!!$('perfTimingVerified')?.checked,
       crowdFunction:[...new Set([...LS26Intelligence.values(loadedSong?.crowdFunction).filter(t=>![...document.querySelectorAll('[data-crowd-tag]')].some(n=>n.dataset.crowdTag===t)),...[...document.querySelectorAll('[data-crowd-tag]:checked')].map(n=>n.dataset.crowdTag)])],
@@ -2598,6 +2607,9 @@
     $("saveSongBtn").disabled = true;
     try {
       await db.collection("lyrics").doc(id).set(data, { merge: false });
+      window.LS26Data?.invalidate?.("lyrics");
+      const inboxId=new URLSearchParams(location.search).get("inboxId");
+      if(inboxId){try{const ref=db.collection("songInbox").doc(inboxId),normal=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists){const row=snap.data();if(normal(row.title)===normal(title)&&(!row.artist||normal(row.artist)===normal(artist)))tx.update(ref,{status:'Added',inboxStatusId:null,linkedSongId:id,preparationProgress:'Needs practice',updatedAt:firebase.firestore.FieldValue.serverTimestamp()});}});}catch(e){window.LS26?.toast('Song saved; Inbox status could not be updated: '+e.message);}}
 
       try {
         await saveSetlistMembership(id);
