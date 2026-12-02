@@ -9,7 +9,7 @@
   <title>Lyrics &amp; Chords Creator</title>
   <link rel="stylesheet" href="css/lyrics-suite_OLDER.css?v=20260910-stage4">
   <link rel="stylesheet" href="css/lyrics-suite.css?v=20260910-stage4">
-  <link rel="stylesheet" href="css/lyricscreator-fixes.css?v=20261028-title-colour-fix-v1">
+  <link rel="stylesheet" href="css/lyricscreator-fixes.css?v=20261202-import-hub-v2">
   <link rel="stylesheet" href="css/chord-timing-workspace.css?v=20261006-chord-settings">
 <link rel="stylesheet" href="../shared/theme.css?v=20261127-compact-nav-v13"><link rel="stylesheet" href="../shared/performance.css?v=20261127-compact-session-tabs-v25"><script src="../shared/data.js?v=20261127-run-order-compact-v18"></script><link rel="stylesheet" href="../shared/section-layout.css?v=20261006-chord-settings"><script src="../shared/performance-intelligence.js?v=20261018-smart-v1"></script><script src="../shared/performance-lifecycle.js?v=20261018-smart-v1"></script></head>
 <body class="creator-page advanced-creator-page">
@@ -57,7 +57,7 @@
 <section class="panel creator-meta">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <h3 style="margin:0">SONG DETAILS</h3>
-        <button id="pasteSongDetailsBtn" class="btn ghost" type="button" title="Paste a LiveSuite Song Import block from ChatGPT">📋 PASTE DETAILS</button>
+        <button id="pasteSongDetailsBtn" class="btn ghost song-import-launch" type="button" title="Import song details, lyrics, chords and tabs">📋 IMPORT / PASTE</button>
       </div>
       <div class="creator-meta-grid">
         <label>Title *<input id="songTitleInput"></label>
@@ -190,6 +190,98 @@
     </div>
   </div>
 
+  <div id="songImportModal" class="creator-modal hidden" role="dialog" aria-modal="true" aria-labelledby="songImportTitle">
+    <div class="creator-modal-box song-import-box">
+      <div class="song-import-head">
+        <div>
+          <h3 id="songImportTitle">IMPORT SONG DATA</h3>
+          <p>Paste details from ChatGPT, paste raw lyrics/chords/tabs, or import everything together.</p>
+        </div>
+        <button id="songImportCloseBtn" class="song-import-close" type="button" aria-label="Close import popup">×</button>
+      </div>
+
+      <div class="song-import-tabs" role="tablist" aria-label="Song import options">
+        <button type="button" data-song-import-tab="details" aria-selected="true">SONG DETAILS</button>
+        <button type="button" data-song-import-tab="lyrics" aria-selected="false">LYRICS / CHORDS</button>
+        <button type="button" data-song-import-tab="all" aria-selected="false">ALL-IN-ONE</button>
+        <button type="button" data-song-import-tab="prompt" aria-selected="false">INFO / PROMPT</button>
+      </div>
+
+      <p id="songImportStatus" class="song-import-status" role="status" aria-live="polite"></p>
+
+      <section class="song-import-panel" data-song-import-panel="details">
+        <h4>Song details and performance data</h4>
+        <p>Paste a <strong>LIVESUITE SONG IMPORT v2</strong> block. This fills the existing song fields and performance metadata without changing lyrics sections.</p>
+        <textarea id="songImportDetailsText" rows="14" spellcheck="false" placeholder="Paste the LiveSuite Song Import block here..."></textarea>
+        <div class="song-import-actions">
+          <button id="songImportDetailsClipboardBtn" class="btn ghost" type="button">PASTE CLIPBOARD</button>
+          <button id="songImportDetailsApplyBtn" class="btn green" type="button">APPLY SONG DETAILS</button>
+        </div>
+      </section>
+
+      <section class="song-import-panel hidden" data-song-import-panel="lyrics">
+        <h4>Lyrics, chords and tabs</h4>
+        <p>Paste raw text copied from a chord/lyrics site, or paste a structured <strong>[Sections]</strong> block from ChatGPT. Repeated spaces and line breaks are preserved.</p>
+        <textarea id="songImportLyricsText" rows="16" spellcheck="false" placeholder="[Verse 1]&#10;Am              F&#10;Lyrics stay aligned...&#10;&#10;[Chorus]&#10;..."></textarea>
+        <label class="song-import-mode">When importing
+          <select id="songImportSectionMode">
+            <option value="replace">Replace current lyric/chord/tab sections</option>
+            <option value="append">Append after current sections</option>
+          </select>
+        </label>
+        <div class="song-import-actions">
+          <button id="songImportLyricsClipboardBtn" class="btn ghost" type="button">PASTE CLIPBOARD</button>
+          <button id="songImportLyricsApplyBtn" class="btn green" type="button">CREATE SECTIONS</button>
+        </div>
+      </section>
+
+      <section class="song-import-panel hidden" data-song-import-panel="all">
+        <h4>Automatic full import</h4>
+        <p>Paste one complete v2 block to fill metadata, Song Details, Host Notes, YouTube links and all structured lyric/chord/tab sections in one action.</p>
+        <textarea id="songImportAllText" rows="18" spellcheck="false" placeholder="LIVESUITE SONG IMPORT v2&#10;Title: ...&#10;Artist: ...&#10;...&#10;[Sections]&#10;..."></textarea>
+        <label class="song-import-mode">Sections
+          <select id="songImportAllSectionMode">
+            <option value="replace">Replace current lyric/chord/tab sections</option>
+            <option value="append">Append after current sections</option>
+          </select>
+        </label>
+        <div class="song-import-actions">
+          <button id="songImportAllClipboardBtn" class="btn ghost" type="button">PASTE CLIPBOARD</button>
+          <button id="songImportAllApplyBtn" class="btn blue" type="button">APPLY EVERYTHING</button>
+        </div>
+      </section>
+
+      <section class="song-import-panel hidden" data-song-import-panel="prompt">
+        <h4>Prompt to send to ChatGPT</h4>
+        <p>LiveSuite builds the prompt from the current song fields. Add any source lyrics/chords/tabs you copied online and your own instructions, then copy the generated prompt into ChatGPT.</p>
+        <div class="song-import-prompt-grid">
+          <label>Target / performance key
+            <input id="songImportPromptTargetKey" placeholder="Optional, e.g. Ebm or 2 semitones down">
+          </label>
+          <label>Custom instructions
+            <textarea id="songImportPromptCustom" rows="3" placeholder="e.g. Keep the arrangement close to the acoustic version; simplify repeated chords; include a guitar tab section..."></textarea>
+          </label>
+        </div>
+        <label>Source lyrics / chords / tabs copied online
+          <textarea id="songImportPromptSource" rows="10" spellcheck="false" placeholder="Paste the source text here. LiveSuite will include it in the prompt so ChatGPT can organise it without changing chord alignment."></textarea>
+        </label>
+        <div class="song-import-checks">
+          <label><input id="songImportPromptSections" type="checkbox" checked> Ask for organised lyrics/chord/tab sections</label>
+          <label><input id="songImportPromptLinks" type="checkbox" checked> Ask for useful YouTube references</label>
+        </div>
+        <div class="song-import-prompt-output">
+          <label>Generated prompt
+            <textarea id="songImportPromptOutput" rows="18" readonly></textarea>
+          </label>
+        </div>
+        <div class="song-import-actions">
+          <button id="songImportPromptRefreshBtn" class="btn ghost" type="button">REFRESH PROMPT</button>
+          <button id="songImportPromptCopyBtn" class="btn green" type="button">COPY PROMPT</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <div id="chordModal" class="creator-modal hidden" role="dialog" aria-modal="true">
     <div class="creator-modal-box">
       <h3>INSERT CHORD</h3>
@@ -270,6 +362,6 @@
   <script src="../shared/performance-tempo.js?v=20260925-live-click"></script>
   <script src="../shared/section-content.js?v=20260922-clean-sections"></script>
   <script data-ls26-settings="1" src="../shared/app-settings.js?v=20261127-compact-nav-v13"></script>
-  <script src="js/lyricscreator.js?v=20261202-song-import-v1"></script>
+  <script src="js/lyricscreator.js?v=20261202-import-hub-v2"></script>
 <script src="../shared/shell.js?v=20261127-compact-nav-v13"></script><script src="../shared/inbox.js?v=20260925-artist-names"></script><script src="../shared/session-ui.js?v=20261127-demo-songs-v20"></script><script src="../shared/performance.js?v=20260925-live-click"></script></body>
 </html>

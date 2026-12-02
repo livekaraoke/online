@@ -437,35 +437,219 @@
     return raw.slice(contentStart, finish < 0 ? raw.length : finish).trim();
   }
 
-  function parseLiveSuiteSongImport(text) {
-    const raw = String(text || "").replace(/\r\n?/g, "\n").trim();
-    if (!raw) throw new Error("Clipboard is empty.");
+  function extractLiveSuiteTaggedBlocks(text, name) {
+    const raw = String(text || "");
+    const lower = raw.toLowerCase();
+    const open = "[" + String(name).toLowerCase() + "]";
+    const close = "[/" + String(name).toLowerCase() + "]";
+    const blocks = [];
+    let cursor = 0;
+    while (cursor < raw.length) {
+      const start = lower.indexOf(open, cursor);
+      if (start < 0) break;
+      const bodyStart = start + open.length;
+      const finish = lower.indexOf(close, bodyStart);
+      if (finish < 0) break;
+      blocks.push(raw.slice(bodyStart, finish));
+      cursor = finish + close.length;
+    }
+    return blocks;
+  }
 
-    const firstSection = raw.search(/\n\[(?:Song Details|Host Notes|YouTube Links)\]\s*/i);
-    const header = (firstSection >= 0 ? raw.slice(0, firstSection) : raw).trim();
-    const fieldAliases = new Map([
-      ["title", "title"],
-      ["artist", "artist"],
-      ["user bpm", "userBpm"],
-      ["bpm", "userBpm"],
-      ["original bpm", "originalBpm"],
-      ["key", "key"],
-      ["capo", "capo"],
-      ["year", "year"],
-      ["time signature", "timeSignature"],
-      ["guitar tuning", "guitarTuning"],
-      ["guitar strings", "guitarStrings"],
-      ["loop slot", "loopSlot"],
-      ["looping", "looping"]
+  function parseImportBoolean(value) {
+    const clean = String(value ?? "").trim().toLowerCase();
+    if (!clean) return null;
+    if (["yes","true","1","y","on"].includes(clean)) return true;
+    if (["no","false","0","n","off"].includes(clean)) return false;
+    return null;
+  }
+
+  function splitImportList(value) {
+    return String(value || "")
+      .split(/[,;|]/)
+      .map(item => item.trim())
+      .filter(Boolean);
+  }
+
+  function trimBlankImportLines(value) {
+    const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    return lines.join("\n");
+  }
+
+  function parseImportHeader(text) {
+    const aliases = new Map([
+      ["title","title"],
+      ["artist","artist"],
+      ["genres","genre"],
+      ["genre","genre"],
+      ["energy","energy"],
+      ["reliability","reliability"],
+      ["suitable acts","performanceMode"],
+      ["performance mode","performanceMode"],
+      ["set position","setPosition"],
+      ["venue fit","venueFit"],
+      ["duration seconds","durationSeconds"],
+      ["duration","durationSeconds"],
+      ["crowd function","crowdFunction"],
+      ["lyrics applicable","lyricsApplicable"],
+      ["chords required","chordsRequired"],
+      ["timing required","timingRequired"],
+      ["user bpm","userBpm"],
+      ["bpm","userBpm"],
+      ["original bpm","originalBpm"],
+      ["key","key"],
+      ["capo","capo"],
+      ["year","year"],
+      ["time signature","timeSignature"],
+      ["guitar tuning","guitarTuning"],
+      ["guitar strings","guitarStrings"],
+      ["loop slot","loopSlot"],
+      ["looping","looping"]
     ]);
     const result = {};
-
-    header.split("\n").forEach(line => {
+    String(text || "").split("\n").forEach(line => {
       const match = line.match(/^\s*([^:]+):\s*(.*?)\s*$/);
       if (!match) return;
-      const key = fieldAliases.get(match[1].trim().toLowerCase());
+      const key = aliases.get(match[1].trim().toLowerCase());
       if (key) result[key] = match[2].trim();
     });
+    return result;
+  }
+
+  function importTextToHtml(value) {
+    return esc(trimBlankImportLines(value));
+  }
+
+  function normaliseImportedSectionType(value, content) {
+    const clean = String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    if (clean === "tab" || clean === "guitar tab") return "tab";
+    if (clean === "host note" || clean === "hostnote") return "hostNote";
+    if (clean === "karaoke note" || clean === "performance note" || clean === "performancenote") return "performanceNote";
+    if (clean === "separator") return "separator";
+    if (!clean && looksLikeImportedTab(content)) return "tab";
+    return "lyrics";
+  }
+
+  function looksLikeImportedTab(content) {
+    const lines = String(content || "").split("\n").filter(line => line.trim());
+    if (!lines.length) return false;
+    const tabLines = lines.filter(line =>
+      /^\s*(?:[eEBGDA](?:#|b)?|\d+)\s*[|:][\s\d\-~hHpPbBrR\/\\().xX]+$/.test(line)
+    );
+    return tabLines.length >= 3 && tabLines.length >= Math.ceil(lines.length * 0.45);
+  }
+
+  function makeImportedSection(typeValue, titleValue, contentValue, options = {}) {
+    const content = trimBlankImportLines(contentValue);
+    const type = normaliseImportedSectionType(typeValue, content);
+    if (type === "separator") return { type:"separator" };
+
+    const title = String(titleValue || (
+      type === "tab" ? "GUITAR TAB" :
+      type === "hostNote" ? "HOST NOTE" :
+      type === "performanceNote" ? "KARAOKE NOTE" :
+      "VERSE"
+    )).trim();
+
+    const base = {
+      type,
+      title,
+      visibleForTypes: Array.isArray(options.visibleForTypes) ? options.visibleForTypes : null
+    };
+    if (typeof options.visibleOnSingerScreen === "boolean") base.visibleOnSingerScreen = options.visibleOnSingerScreen;
+    if (typeof options.visibleOnDrumPrompter === "boolean") base.visibleOnDrumPrompter = options.visibleOnDrumPrompter;
+
+    if (type === "performanceNote") return normalizeSection({ ...base, text:content });
+    if (type === "hostNote") return normalizeSection({ ...base, text:content, html:importTextToHtml(content) });
+    return normalizeSection({ ...base, html:importTextToHtml(content) });
+  }
+
+  function parseStructuredImportSections(text) {
+    const sectionArea = extractLiveSuiteImportSection(text, "Sections");
+    if (!sectionArea) return [];
+
+    return extractLiveSuiteTaggedBlocks(sectionArea, "Section").map(block => {
+      const content = extractLiveSuiteImportSection(block, "Content");
+      const contentStart = String(block).toLowerCase().indexOf("[content]");
+      const header = contentStart >= 0 ? block.slice(0, contentStart) : block;
+      const meta = parseImportHeader(header);
+      return makeImportedSection(
+        meta.type,
+        meta.title,
+        content,
+        {
+          visibleForTypes: splitImportList(meta.visibleFor || meta.visibleForTypes),
+          visibleOnSingerScreen: parseImportBoolean(meta.singerScreen),
+          visibleOnDrumPrompter: parseImportBoolean(meta.drumPrompter)
+        }
+      );
+    }).filter(Boolean);
+  }
+
+  function normaliseRawSectionHeading(value) {
+    return String(value || "")
+      .replace(/^\s*\[/, "")
+      .replace(/\]\s*$/, "")
+      .replace(/:\s*$/, "")
+      .trim()
+      .toUpperCase();
+  }
+
+  function rawSectionHeading(line) {
+    const bracket = String(line || "").match(/^\s*\[([^\]]{1,70})\]\s*$/);
+    const candidate = bracket ? bracket[1] : String(line || "").replace(/:\s*$/, "").trim();
+    if (!/^(?:VERSE|CHORUS|PRE[\s-]?CHORUS|POST[\s-]?CHORUS|BRIDGE|INTRO|OUTRO|SOLO|GUITAR SOLO|INSTRUMENTAL|INTERLUDE|BREAK|REFRAIN|HOOK|ENDING|END|TAB|GUITAR TAB)(?:\s+[\w.-]+)?$/i.test(candidate)) {
+      return "";
+    }
+    return normaliseRawSectionHeading(candidate);
+  }
+
+  function parseRawImportSections(text) {
+    const raw = String(text || "").replace(/\r\n?/g, "\n");
+    if (!raw.trim()) return [];
+
+    const lines = raw.split("\n");
+    const result = [];
+    let title = "";
+    let buffer = [];
+
+    const flush = () => {
+      const content = trimBlankImportLines(buffer.join("\n"));
+      if (!content) {
+        buffer = [];
+        return;
+      }
+      const sectionTitle = title || (looksLikeImportedTab(content) ? "GUITAR TAB" : (result.length ? "SECTION " + (result.length + 1) : "INTRO"));
+      result.push(makeImportedSection("", sectionTitle, content));
+      buffer = [];
+    };
+
+    lines.forEach(line => {
+      const heading = rawSectionHeading(line);
+      if (heading) {
+        flush();
+        title = heading;
+      } else {
+        buffer.push(line);
+      }
+    });
+    flush();
+
+    if (!result.length && raw.trim()) {
+      result.push(makeImportedSection("", looksLikeImportedTab(raw) ? "GUITAR TAB" : "LYRICS & CHORDS", raw));
+    }
+    return result;
+  }
+
+  function parseLiveSuiteSongImport(text) {
+    const raw = String(text || "").replace(/\r\n?/g, "\n").trim();
+    if (!raw) throw new Error("Nothing was pasted.");
+
+    const firstSection = raw.search(/\n\[(?:Song Details|Host Notes|YouTube Links|Sections)\]\s*/i);
+    const header = (firstSection >= 0 ? raw.slice(0, firstSection) : raw).trim();
+    const result = parseImportHeader(header);
 
     result.songDetails = extractLiveSuiteImportSection(raw, "Song Details");
     result.hostNotes = extractLiveSuiteImportSection(raw, "Host Notes");
@@ -480,9 +664,12 @@
         }).filter(item => /^https?:\/\//i.test(item.url))
       : [];
 
+    result.sections = parseStructuredImportSections(raw);
+
     if (!result.title && !result.artist && !result.userBpm && !result.originalBpm &&
-        !result.key && !result.songDetails && !result.hostNotes && !result.youtubeLinks.length) {
-      throw new Error("Clipboard does not look like a LiveSuite Song Import block.");
+        !result.key && !result.genre && !result.songDetails && !result.hostNotes &&
+        !result.youtubeLinks.length && !result.sections.length) {
+      throw new Error("This does not look like a LiveSuite Song Import block.");
     }
     return result;
   }
@@ -502,76 +689,320 @@
       setTuningStrings(importedStrings.length === 6 ? importedStrings : (preset.strings || getTuningStringsFromInputs()));
       return;
     }
-
     if (importedStrings.length === 6) {
       $("guitarTuningSelect").value = "Custom";
       setTuningStrings(importedStrings);
     }
   }
 
-  async function pasteLiveSuiteSongDetails() {
-    const button = $("pasteSongDetailsBtn");
-    try {
-      if (!navigator.clipboard?.readText) {
-        throw new Error("Clipboard reading is not available in this browser.");
-      }
-      const imported = parseLiveSuiteSongImport(await navigator.clipboard.readText());
+  function setImportedSelectValue(id, value) {
+    const select = $(id);
+    const clean = String(value || "").trim().toLowerCase();
+    if (!select || !clean) return;
+    const exact = [...select.options].find(option => option.value.toLowerCase() === clean);
+    if (exact) {
+      select.value = exact.value;
+      return;
+    }
+    if (id === "perfEnergy") {
+      if (clean.includes("high")) select.value = "high";
+      else if (clean.includes("medium")) select.value = "medium";
+      else if (clean.includes("low") || clean.includes("chill")) select.value = "low";
+    }
+    if (id === "perfReliability") {
+      if (clean.includes("high") || clean.includes("confident")) select.value = "high";
+      else if (clean.includes("medium")) select.value = "medium";
+      else if (clean.includes("low") || clean.includes("practice")) select.value = "low";
+    }
+  }
 
-      pushUndoState();
+  function applyImportedSongMetadata(imported) {
+    const setValue = (id, value, transform = v => v) => {
+      if (value === undefined || value === null || String(value).trim() === "") return;
+      const node = $(id);
+      if (node) node.value = transform(String(value).trim());
+    };
 
-      const setValue = (id, value, transform = v => v) => {
-        if (value === undefined || value === null || String(value).trim() === "") return;
-        const node = $(id);
-        if (node) node.value = transform(String(value).trim());
-      };
+    setValue("songTitleInput", imported.title);
+    setValue("artistInput", imported.artist, value => ArtistNames.display(value));
+    setValue("userBpmInput", imported.userBpm);
+    setValue("originalBpmInput", imported.originalBpm);
+    setValue("keyInput", imported.key);
+    setValue("capoInput", imported.capo);
+    setValue("yearInput", imported.year);
+    setValue("timeSignatureInput", imported.timeSignature);
+    setValue("loopSlotInput", imported.loopSlot);
 
-      setValue("songTitleInput", imported.title);
-      setValue("artistInput", imported.artist, value => ArtistNames.display(value));
-      setValue("userBpmInput", imported.userBpm);
-      setValue("originalBpmInput", imported.originalBpm);
-      setValue("keyInput", imported.key);
-      setValue("capoInput", imported.capo);
-      setValue("yearInput", imported.year);
-      setValue("timeSignatureInput", imported.timeSignature);
-      setValue("loopSlotInput", imported.loopSlot);
+    setValue("perfGenre", imported.genre);
+    setImportedSelectValue("perfEnergy", imported.energy);
+    setImportedSelectValue("perfReliability", imported.reliability);
+    setValue("perfMode", imported.performanceMode);
+    setValue("perfPosition", imported.setPosition);
+    if (!$("perfVenueFit")?.disabled) setValue("perfVenueFit", imported.venueFit);
+    setValue("perfDuration", imported.durationSeconds);
 
-      if (imported.looping !== undefined && String(imported.looping).trim() !== "") {
-        $("loopingInput").value = /^(true|yes|1)$/i.test(String(imported.looping).trim()) ? "true" : "false";
-      }
+    const lyricsApplicable = parseImportBoolean(imported.lyricsApplicable);
+    if (lyricsApplicable !== null && $("perfLyricsNA")) $("perfLyricsNA").checked = !lyricsApplicable;
+    const chordsRequired = parseImportBoolean(imported.chordsRequired);
+    if (chordsRequired !== null && $("perfChordsRequired")) $("perfChordsRequired").checked = chordsRequired;
+    const timingRequired = parseImportBoolean(imported.timingRequired);
+    if (timingRequired !== null && $("perfTimingRequired")) $("perfTimingRequired").checked = timingRequired;
 
-      if (imported.guitarTuning || imported.guitarStrings) {
-        applyImportedGuitarTuning(imported.guitarTuning, imported.guitarStrings);
-      }
+    if (imported.crowdFunction !== undefined) {
+      const selected = new Set(splitImportList(imported.crowdFunction).map(value => value.toLowerCase()));
+      document.querySelectorAll("[data-crowd-tag]").forEach(box => {
+        box.checked = selected.has(String(box.dataset.crowdTag || "").toLowerCase());
+      });
+    }
 
-      if (imported.songDetails) $("songDetailsInput").value = imported.songDetails;
-      if (imported.hostNotes) $("hostNoteInput").value = imported.hostNotes;
+    const looping = parseImportBoolean(imported.looping);
+    if (looping !== null && $("loopingInput")) $("loopingInput").value = looping ? "true" : "false";
 
-      if (imported.youtubeLinks.length) {
-        setYoutubeLinks(
-          imported.youtubeLinks.map(item => item.url),
-          imported.youtubeLinks.map(item => item.label)
-        );
-      }
+    if (imported.guitarTuning || imported.guitarStrings) {
+      applyImportedGuitarTuning(imported.guitarTuning, imported.guitarStrings);
+    }
+    if (imported.songDetails) $("songDetailsInput").value = imported.songDetails;
+    if (imported.hostNotes) $("hostNoteInput").value = imported.hostNotes;
 
-      markDirty();
-      pushUndoState();
-
-      if (button) {
-        const oldText = button.textContent;
-        button.textContent = "✓ PASTED";
-        button.disabled = true;
-        setTimeout(() => {
-          button.textContent = oldText;
-          button.disabled = false;
-        }, 1400);
-      }
-    } catch (error) {
-      console.error("Could not paste LiveSuite song details:", error);
-      await LS26Dialogs.alert(
-        "Could not paste song details. Copy the complete 'LIVESUITE SONG IMPORT v1' block from ChatGPT, then tap PASTE DETAILS again.\n\n" +
-        (error?.message || error)
+    if (Array.isArray(imported.youtubeLinks) && imported.youtubeLinks.length) {
+      setYoutubeLinks(
+        imported.youtubeLinks.map(item => item.url),
+        imported.youtubeLinks.map(item => item.label)
       );
     }
+
+    if ($("performanceMetadata") && (
+      imported.genre || imported.energy || imported.reliability || imported.performanceMode ||
+      imported.setPosition || imported.venueFit || imported.durationSeconds || imported.crowdFunction
+    )) {
+      $("performanceMetadata").open = true;
+    }
+
+    updateCapoColour();
+    applySongValueColours();
+  }
+
+  function applyImportedSongSections(importedSections, mode = "replace") {
+    const cleanSections = (Array.isArray(importedSections) ? importedSections : []).filter(Boolean);
+    if (!cleanSections.length) throw new Error("No lyric, chord or tab sections were detected.");
+
+    syncSectionsFromDOM();
+    if (mode === "append") sections = [...sections, ...cleanSections];
+    else sections = cleanSections;
+    render();
+  }
+
+  function setSongImportStatus(message, kind = "") {
+    const node = $("songImportStatus");
+    if (!node) return;
+    node.textContent = String(message || "");
+    node.dataset.kind = kind;
+  }
+
+  function setSongImportTab(name) {
+    document.querySelectorAll("[data-song-import-tab]").forEach(button => {
+      const active = button.dataset.songImportTab === name;
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll("[data-song-import-panel]").forEach(panel => {
+      panel.classList.toggle("hidden", panel.dataset.songImportPanel !== name);
+    });
+    if (name === "prompt") refreshSongImportPrompt();
+    setSongImportStatus("");
+  }
+
+  function openSongImportModal() {
+    $("songImportModal")?.classList.remove("hidden");
+    setSongImportTab("details");
+    refreshSongImportPrompt();
+  }
+
+  function closeSongImportModal() {
+    $("songImportModal")?.classList.add("hidden");
+    setSongImportStatus("");
+  }
+
+  async function pasteClipboardToImportField(id) {
+    if (!navigator.clipboard?.readText) throw new Error("Clipboard reading is not available in this browser.");
+    const value = await navigator.clipboard.readText();
+    if (!value) throw new Error("Clipboard is empty.");
+    const target = $(id);
+    if (target) target.value = value;
+  }
+
+  async function copyImportText(value, fallbackElement = null) {
+    const text = String(value || "");
+    if (!text) throw new Error("There is nothing to copy.");
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    if (fallbackElement) {
+      fallbackElement.focus();
+      fallbackElement.select();
+      if (document.execCommand("copy")) return;
+    }
+    throw new Error("Clipboard copying is not available in this browser.");
+  }
+
+  function buildSongImportPrompt() {
+    const crowd = [...document.querySelectorAll("[data-crowd-tag]:checked")]
+      .map(node => node.dataset.crowdTag)
+      .filter(Boolean)
+      .join(", ");
+    const tuning = getCurrentGuitarTuning();
+    const targetKey = $("songImportPromptTargetKey")?.value.trim() || "";
+    const custom = $("songImportPromptCustom")?.value.trim() || "";
+    const source = $("songImportPromptSource")?.value || "";
+    const includeSections = $("songImportPromptSections")?.checked !== false;
+    const includeLinks = $("songImportPromptLinks")?.checked !== false;
+
+    const current = [
+      "Title: " + ($("songTitleInput")?.value.trim() || "Unknown"),
+      "Artist: " + (ArtistNames.display($("artistInput")?.value) || "Unknown"),
+      "Current User BPM: " + ($("userBpmInput")?.value || "Unknown"),
+      "Current Original BPM: " + ($("originalBpmInput")?.value || "Unknown"),
+      "Current Key: " + ($("keyInput")?.value.trim() || "Unknown"),
+      "Current Capo: " + ($("capoInput")?.value.trim() || "0 / none"),
+      "Current Year: " + ($("yearInput")?.value || "Unknown"),
+      "Current Time Signature: " + ($("timeSignatureInput")?.value.trim() || "4/4"),
+      "Current Guitar Tuning: " + (tuning.name || "Standard Tuning"),
+      "Current Guitar Strings: " + (Array.isArray(tuning.strings) ? tuning.strings.join(" ") : ""),
+      "Current Genre(s): " + ($("perfGenre")?.value.trim() || "Unknown"),
+      "Current Energy: " + ($("perfEnergy")?.value || "Unknown"),
+      "Current Reliability: " + ($("perfReliability")?.value || "Unknown"),
+      "Current Suitable Acts: " + ($("perfMode")?.value.trim() || "Unknown"),
+      "Current Set Position: " + ($("perfPosition")?.value.trim() || "Unknown"),
+      "Current Crowd Function: " + (crowd || "Unknown")
+    ].join("\n");
+
+    const sectionInstruction = includeSections
+      ? "If SOURCE TEXT is supplied below, organise that user-provided text into logical lyric/chord/tab sections. Preserve every lyric, chord symbol, line break and repeated space that affects chord alignment. Do not silently rewrite lyrics. Use a TAB section for tablature. If SOURCE TEXT is blank, omit [Sections] rather than supplying copyrighted lyrics from elsewhere."
+      : "Do not include a [Sections] block.";
+
+    const linksInstruction = includeLinks
+      ? "Include useful verified YouTube references when available: original/studio, live, rock cover, acoustic cover and live-loop cover. Put each as Label | URL."
+      : "Leave [YouTube Links] empty.";
+
+    return [
+      "Prepare this song for my LiveSuite LyricsCreator.",
+      "",
+      "Return ONLY one LIVESUITE SONG IMPORT v2 block with no prose before or after it.",
+      "Use the correct official capitalization for the song title and artist.",
+      "Research/verify year, original BPM, key, time signature and normal guitar tuning/capo where possible.",
+      "Key should be my performance key if a target key is specified; mention the original key in Song Details or Host Notes when different.",
+      "User BPM is the BPM I should use live; Original BPM is the recording tempo.",
+      "Fill Genre(s), Energy (low/medium/high), Reliability, Suitable Acts, Set Position, Venue Fit, Duration Seconds where reasonably useful.",
+      "Fill Crowd Function only with useful LiveSuite tags such as warm-up, singalong, high energy, medium energy, chill, crowd participation, danceable, big finish, reliable favourite, request favourite.",
+      "Do not mark timing as verified. Timing Required can be yes/no, but verification remains manual.",
+      "Song Details should be short notable facts/meaning/context I can sometimes say to the audience.",
+      "Host Notes should be concise practical performance information: arrangement, feel, dynamics, vocal/guitar reminders, endings and useful cues.",
+      linksInstruction,
+      sectionInstruction,
+      targetKey ? "TARGET / PERFORMANCE KEY REQUEST: " + targetKey : "",
+      custom ? "CUSTOM INSTRUCTIONS: " + custom : "",
+      "",
+      "CURRENT LIVESUITE VALUES:",
+      current,
+      "",
+      "OUTPUT FORMAT:",
+      "LIVESUITE SONG IMPORT v2",
+      "Title: Correctly Capitalised Title",
+      "Artist: Correctly Capitalised Artist",
+      "Genres: Rock, Alternative",
+      "Energy: medium",
+      "Reliability: high",
+      "Suitable Acts: Solo, Roxanna",
+      "Set Position: mid-set, closer",
+      "Venue Fit: Optional short host note",
+      "Duration Seconds: 240",
+      "Crowd Function: singalong, medium energy",
+      "Lyrics Applicable: yes",
+      "Chords Required: yes",
+      "Timing Required: no",
+      "User BPM: 120",
+      "Original BPM: 120",
+      "Key: G",
+      "Capo: 0",
+      "Year: 2000",
+      "Time Signature: 4/4",
+      "Guitar Tuning: Standard Tuning",
+      "Guitar Strings: E A D G B e",
+      "Loop Slot:",
+      "Looping: no",
+      "",
+      "[Song Details]",
+      "Short audience-facing facts and meaning.",
+      "[/Song Details]",
+      "",
+      "[Host Notes]",
+      "Short practical performance notes.",
+      "[/Host Notes]",
+      "",
+      "[YouTube Links]",
+      "Original | https://www.youtube.com/...",
+      "Live | https://www.youtube.com/...",
+      "[/YouTube Links]",
+      includeSections ? "" : "",
+      includeSections ? "[Sections]" : "",
+      includeSections ? "[Section]" : "",
+      includeSections ? "Type: lyrics" : "",
+      includeSections ? "Title: VERSE 1" : "",
+      includeSections ? "Singer Screen: yes" : "",
+      includeSections ? "Drum Prompter: yes" : "",
+      includeSections ? "[Content]" : "",
+      includeSections ? "User-provided lyrics/chords go here with spacing preserved." : "",
+      includeSections ? "[/Content]" : "",
+      includeSections ? "[/Section]" : "",
+      includeSections ? "[Section]" : "",
+      includeSections ? "Type: tab" : "",
+      includeSections ? "Title: GUITAR TAB" : "",
+      includeSections ? "Singer Screen: no" : "",
+      includeSections ? "Drum Prompter: no" : "",
+      includeSections ? "[Content]" : "",
+      includeSections ? "User-provided tablature goes here." : "",
+      includeSections ? "[/Content]" : "",
+      includeSections ? "[/Section]" : "",
+      includeSections ? "[/Sections]" : "",
+      source.trim() ? "" : "",
+      source.trim() ? "SOURCE TEXT PROVIDED BY ME - organise this only; do not replace it from another source:" : "",
+      source.trim() ? source : ""
+    ].filter(line => line !== "").join("\n");
+  }
+
+  function refreshSongImportPrompt() {
+    const output = $("songImportPromptOutput");
+    if (output) output.value = buildSongImportPrompt();
+  }
+
+  async function applySongDetailsImport(text) {
+    const imported = parseLiveSuiteSongImport(text);
+    pushUndoState();
+    applyImportedSongMetadata(imported);
+    markDirty();
+    pushUndoState();
+    setSongImportStatus("Song details and performance data applied. Review them, then save the song.", "success");
+  }
+
+  async function applyLyricsImport(text, mode) {
+    const structured = parseStructuredImportSections(text);
+    const importedSections = structured.length ? structured : parseRawImportSections(text);
+    pushUndoState();
+    applyImportedSongSections(importedSections, mode);
+    markDirty();
+    pushUndoState();
+    setSongImportStatus(importedSections.length + " section" + (importedSections.length === 1 ? "" : "s") + " created. Review them before saving.", "success");
+  }
+
+  async function applyAllSongImport(text, mode) {
+    const imported = parseLiveSuiteSongImport(text);
+    if (!imported.sections.length) throw new Error("The all-in-one block does not contain a structured [Sections] block.");
+    pushUndoState();
+    applyImportedSongMetadata(imported);
+    applyImportedSongSections(imported.sections, mode);
+    markDirty();
+    pushUndoState();
+    setSongImportStatus("Full import applied: details plus " + imported.sections.length + " sections. Review everything before saving.", "success");
   }
 
   function snapshotEditorState() {
@@ -2807,7 +3238,75 @@
     $("templatesModal").classList.remove("hidden");
   };
   $("refreshSetlistsBtn").onclick = () => loadSetlistMembership(firebaseId);
-  $("pasteSongDetailsBtn").onclick = () => pasteLiveSuiteSongDetails();
+  $("pasteSongDetailsBtn").onclick = openSongImportModal;
+  $("songImportCloseBtn").onclick = closeSongImportModal;
+  document.querySelectorAll("[data-song-import-tab]").forEach(button => {
+    button.addEventListener("click", () => setSongImportTab(button.dataset.songImportTab));
+  });
+  $("songImportDetailsClipboardBtn").onclick = async () => {
+    try {
+      await pasteClipboardToImportField("songImportDetailsText");
+      setSongImportStatus("Clipboard pasted. Tap APPLY SONG DETAILS when ready.");
+    } catch (error) {
+      await LS26Dialogs.alert(error.message || String(error));
+    }
+  };
+  $("songImportLyricsClipboardBtn").onclick = async () => {
+    try {
+      await pasteClipboardToImportField("songImportLyricsText");
+      setSongImportStatus("Clipboard pasted. Tap CREATE SECTIONS when ready.");
+    } catch (error) {
+      await LS26Dialogs.alert(error.message || String(error));
+    }
+  };
+  $("songImportAllClipboardBtn").onclick = async () => {
+    try {
+      await pasteClipboardToImportField("songImportAllText");
+      setSongImportStatus("Clipboard pasted. Tap APPLY EVERYTHING when ready.");
+    } catch (error) {
+      await LS26Dialogs.alert(error.message || String(error));
+    }
+  };
+  $("songImportDetailsApplyBtn").onclick = async () => {
+    try {
+      await applySongDetailsImport($("songImportDetailsText").value);
+    } catch (error) {
+      console.error(error);
+      setSongImportStatus(error.message || String(error), "error");
+    }
+  };
+  $("songImportLyricsApplyBtn").onclick = async () => {
+    try {
+      await applyLyricsImport($("songImportLyricsText").value, $("songImportSectionMode").value);
+    } catch (error) {
+      console.error(error);
+      setSongImportStatus(error.message || String(error), "error");
+    }
+  };
+  $("songImportAllApplyBtn").onclick = async () => {
+    try {
+      await applyAllSongImport($("songImportAllText").value, $("songImportAllSectionMode").value);
+    } catch (error) {
+      console.error(error);
+      setSongImportStatus(error.message || String(error), "error");
+    }
+  };
+  ["songImportPromptTargetKey","songImportPromptCustom","songImportPromptSource"].forEach(id => {
+    $(id)?.addEventListener("input", refreshSongImportPrompt);
+  });
+  ["songImportPromptSections","songImportPromptLinks"].forEach(id => {
+    $(id)?.addEventListener("change", refreshSongImportPrompt);
+  });
+  $("songImportPromptRefreshBtn").onclick = refreshSongImportPrompt;
+  $("songImportPromptCopyBtn").onclick = async () => {
+    try {
+      refreshSongImportPrompt();
+      await copyImportText($("songImportPromptOutput").value, $("songImportPromptOutput"));
+      setSongImportStatus("Prompt copied. Paste it into ChatGPT.", "success");
+    } catch (error) {
+      await LS26Dialogs.alert(error.message || String(error));
+    }
+  };
   $("addYoutubeLinkBtn").onclick = () => addYoutubeLink();
   $("guitarTuningSelect").addEventListener("change", () => {
     const preset = guitarTunings.find(item => item.name === $("guitarTuningSelect").value);

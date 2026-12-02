@@ -1658,3 +1658,182 @@
 .creator-page .creator-section-head input.section-title-input {
   color:var(--ls26-section-title-colour, #ffffff)!important;
 }
+
+
+/* =========================================================
+   2026-12-02 — LyricsCreator import / paste hub
+   ========================================================= */
+.creator-page .song-import-launch{
+  min-height:44px!important;
+  padding:0 14px!important;
+  border-color:#24738c!important;
+  background:#082432!important;
+  color:#70e7ff!important;
+  font-weight:900!important;
+}
+.creator-page .song-import-box{
+  width:min(920px,calc(100vw - 28px))!important;
+  max-height:92dvh!important;
+  overflow:auto!important;
+  padding:0!important;
+}
+.creator-page .song-import-head{
+  position:sticky;
+  top:0;
+  z-index:4;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  padding:16px 18px 12px;
+  border-bottom:1px solid #264757;
+  background:#071720;
+}
+.creator-page .song-import-head h3{margin:0 0 5px!important;color:#eefaff!important}
+.creator-page .song-import-head p{margin:0;color:#8aa7b5;font-size:12px;line-height:1.45}
+.creator-page .song-import-close{
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  padding:0!important;
+  border:1px solid #653540;
+  border-radius:8px;
+  background:#281017;
+  color:#ff7183;
+  font-size:26px;
+  font-weight:800;
+}
+.creator-page .song-import-tabs{
+  position:sticky;
+  top:73px;
+  z-index:3;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+  padding:9px 14px;
+  border-bottom:1px solid #203b48;
+  background:#071720;
+}
+.creator-page .song-import-tabs button{
+  min-height:44px;
+  padding:7px 8px;
+  border:1px solid #284956;
+  border-radius:7px;
+  background:#0a1c25;
+  color:#9cb7c2;
+  font-size:11px;
+  font-weight:900;
+}
+.creator-page .song-import-tabs button[aria-selected="true"]{
+  border-color:#00cafa;
+  background:#073047;
+  color:#73e8ff;
+  box-shadow:inset 0 0 0 1px rgba(0,202,250,.16);
+}
+.creator-page .song-import-status{
+  min-height:18px;
+  margin:10px 18px 0;
+  color:#9fb9c5;
+  font-size:12px;
+  font-weight:750;
+}
+.creator-page .song-import-status[data-kind="success"]{color:#65e8a0}
+.creator-page .song-import-status[data-kind="error"]{color:#ff7f8e}
+.creator-page .song-import-panel{
+  padding:12px 18px 18px;
+}
+.creator-page .song-import-panel.hidden{display:none!important}
+.creator-page .song-import-panel h4{
+  margin:0 0 5px;
+  color:#effaff;
+  font-size:15px;
+}
+.creator-page .song-import-panel>p{
+  margin:0 0 12px;
+  color:#91aab5;
+  font-size:12px;
+  line-height:1.5;
+}
+.creator-page .song-import-panel label{
+  display:grid;
+  gap:6px;
+  color:#a9c0ca;
+  font-size:11px;
+  font-weight:850;
+}
+.creator-page .song-import-panel textarea,
+.creator-page .song-import-panel input,
+.creator-page .song-import-panel select{
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:11px 12px;
+  border:1px solid #31515f;
+  border-radius:8px;
+  background:#06131a;
+  color:#e7f7ff;
+  font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;
+  resize:vertical;
+}
+.creator-page .song-import-panel textarea:focus,
+.creator-page .song-import-panel input:focus,
+.creator-page .song-import-panel select:focus{
+  outline:2px solid rgba(0,202,250,.38);
+  border-color:#00cafa;
+}
+.creator-page .song-import-mode{
+  margin-top:10px;
+}
+.creator-page .song-import-mode select{
+  font-family:inherit;
+}
+.creator-page .song-import-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+.creator-page .song-import-actions .btn{
+  min-height:44px!important;
+}
+.creator-page .song-import-prompt-grid{
+  display:grid;
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+  gap:10px;
+  margin-bottom:10px;
+}
+.creator-page .song-import-checks{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 18px;
+  margin:10px 0;
+}
+.creator-page .song-import-checks label{
+  display:flex!important;
+  align-items:center;
+  gap:7px;
+  min-height:34px;
+}
+.creator-page .song-import-checks input{
+  width:18px!important;
+  height:18px!important;
+  padding:0!important;
+  accent-color:#00cafa;
+}
+.creator-page .song-import-prompt-output{
+  margin-top:10px;
+}
+.creator-page #songImportPromptOutput{
+  background:#041017;
+  color:#bfeaf6;
+}
+@media(max-width:720px){
+  .creator-page .song-import-tabs{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    top:73px;
+  }
+  .creator-page .song-import-prompt-grid{
+    grid-template-columns:1fr;
+  }
+}
