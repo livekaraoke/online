@@ -9,7 +9,7 @@
   <title>Lyrics &amp; Chords Creator</title>
   <link rel="stylesheet" href="css/lyrics-suite_OLDER.css?v=20260910-stage4">
   <link rel="stylesheet" href="css/lyrics-suite.css?v=20260910-stage4">
-  <link rel="stylesheet" href="css/lyricscreator-fixes.css?v=20261202-import-hub-v3">
+  <link rel="stylesheet" href="css/lyricscreator-fixes.css?v=20261202-performance-layout-v1">
   <link rel="stylesheet" href="css/chord-timing-workspace.css?v=20261006-chord-settings">
 <link rel="stylesheet" href="../shared/theme.css?v=20261127-v4-polish-v1"><link rel="stylesheet" href="../shared/performance.css?v=20261127-v4-polish-v1"><script src="../shared/data.js?v=20261127-run-order-compact-v18"></script><link rel="stylesheet" href="../shared/section-layout.css?v=20261006-chord-settings"><script src="../shared/performance-intelligence.js?v=20261018-smart-v1"></script><script src="../shared/performance-lifecycle.js?v=20261018-smart-v1"></script></head>
 <body class="creator-page advanced-creator-page">
@@ -41,19 +41,49 @@
       <button id="chordTimingTab" type="button" role="tab" aria-selected="false" aria-controls="chordTimingWorkspace" disabled>CHORD TIMING</button>
     </nav>
     <section id="chordTimingWorkspace" class="ct-workspace" data-timing-workspace role="tabpanel" aria-labelledby="chordTimingTab" tabindex="-1" hidden></section>
-    <details id="performanceMetadata" class="panel"><summary style="min-height:44px;cursor:pointer">PERFORMANCE TAGS &amp; DATA REQUIREMENTS</summary><div class="creator-meta-grid">
-<label>Genre(s)<input id="perfGenre" placeholder="Rock, Pop"></label>
-<label>Energy<select id="perfEnergy"><option value="">Unknown</option><option value="low">Low / Chill</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-<label>Vocal difficulty<select id="perfVocalDifficulty"><option value="">Not rated</option><option value="easy">Easy / voice rest</option><option value="medium">Moderate</option><option value="hard">Demanding</option></select></label><label>Reliability<select id="perfReliability"><option value="">Not rated</option><option value="high">High / confident</option><option value="medium">Medium</option><option value="low">Needs practice</option></select></label>
-<label>Suitable acts (comma-separated)<input id="perfMode" placeholder="Solo, Roxanna, Live Karaoke — blank: unknown"></label>
-<label>Set position<input id="perfPosition" placeholder="Warm-up, closer"></label>
-<label>Known duration (seconds)<input id="perfDuration" type="number" min="15" max="3600" placeholder="Unknown"></label>
-<label>Venue fit (host notes)<input id="perfVenueFit" placeholder="Optional; not automatically scored"></label>
-<label><input id="perfLyricsNA" type="checkbox"> Lyrics not applicable (instrumental)</label>
-<label><input id="perfChordsRequired" type="checkbox"> Chords required</label>
-<label><input id="perfTimingRequired" type="checkbox"> Saved chord timing required</label>
-<label><input id="perfTimingVerified" type="checkbox"> I checked that usable timing is saved</label>
-</div><p>Crowd function (host tags, not inferred ratings)</p><div class="creator-meta-grid"><label style="min-height:44px"><input type="checkbox" data-crowd-tag="warm-up"> Warm-up</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="singalong"> Singalong</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="high energy"> High Energy</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="medium energy"> Medium Energy</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="chill"> Chill</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="crowd participation"> Crowd Participation</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="danceable"> Danceable</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="big finish"> Big Finish</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="reliable favourite"> Reliable Favourite</label><label style="min-height:44px"><input type="checkbox" data-crowd-tag="request favourite"> Request Favourite</label></div><small>Timing is stored separately. Checking timing requires host verification; the Library does not query every timing document.</small></details>
+    <details id="performanceMetadata" class="panel">
+      <summary>PERFORMANCE TAGS &amp; DATA REQUIREMENTS</summary>
+      <div class="perf-body">
+        <section class="perf-group" aria-labelledby="perfProfileHeading">
+          <h4 id="perfProfileHeading" class="perf-group-title">Performance profile</h4>
+          <div class="perf-fields">
+            <label class="perf-field perf-wide">Genre(s)<input id="perfGenre" placeholder="Rock, Pop"></label>
+            <label class="perf-field">Energy<select id="perfEnergy"><option value="">Unknown</option><option value="low">Low / Chill</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+            <label class="perf-field">Vocal difficulty<select id="perfVocalDifficulty"><option value="">Not rated</option><option value="easy">Easy / voice rest</option><option value="medium">Moderate</option><option value="hard">Demanding</option></select></label>
+            <label class="perf-field">Reliability<select id="perfReliability"><option value="">Not rated</option><option value="high">High / confident</option><option value="medium">Medium</option><option value="low">Needs practice</option></select></label>
+            <label class="perf-field">Known duration (seconds)<input id="perfDuration" type="number" min="15" max="3600" placeholder="Unknown"></label>
+            <label class="perf-field perf-wide">Set position<input id="perfPosition" placeholder="Warm-up, closer"></label>
+            <label class="perf-field perf-wide">Suitable acts (comma-separated)<input id="perfMode" placeholder="Solo, Roxanna, Live Karaoke — blank: unknown"></label>
+            <label class="perf-field perf-wide">Venue fit (host notes)<input id="perfVenueFit" placeholder="Optional; not automatically scored"></label>
+          </div>
+        </section>
+        <section class="perf-group" aria-labelledby="perfRequirementsHeading">
+          <h4 id="perfRequirementsHeading" class="perf-group-title">Data requirements</h4>
+          <div class="perf-options">
+            <label class="perf-option"><input id="perfLyricsNA" type="checkbox"> Lyrics not applicable (instrumental)</label>
+            <label class="perf-option"><input id="perfChordsRequired" type="checkbox"> Chords required</label>
+            <label class="perf-option"><input id="perfTimingRequired" type="checkbox"> Saved chord timing required</label>
+            <label class="perf-option"><input id="perfTimingVerified" type="checkbox"> I checked that usable timing is saved</label>
+          </div>
+          <small class="perf-note">Timing is stored separately. Checking timing requires host verification; the Library does not query every timing document.</small>
+        </section>
+        <section class="perf-group" aria-labelledby="perfCrowdHeading">
+          <h4 id="perfCrowdHeading" class="perf-group-title">Crowd function <small>Host tags, not inferred ratings</small></h4>
+          <div class="perf-options perf-tags">
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="warm-up"> Warm-up</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="singalong"> Singalong</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="high energy"> High Energy</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="medium energy"> Medium Energy</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="chill"> Chill</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="crowd participation"> Crowd Participation</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="danceable"> Danceable</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="big finish"> Big Finish</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="reliable favourite"> Reliable Favourite</label>
+            <label class="perf-option"><input type="checkbox" data-crowd-tag="request favourite"> Request Favourite</label>
+          </div>
+        </section>
+      </div>
+    </details>
 <section class="panel creator-meta">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <h3 style="margin:0">SONG DETAILS</h3>
