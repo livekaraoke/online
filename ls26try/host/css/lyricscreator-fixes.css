@@ -1837,3 +1837,41 @@
     grid-template-columns:1fr;
   }
 }
+
+/* Performance metadata: dedicated responsive form, isolated from large lyric inputs. */
+#performanceMetadata{padding:0!important;overflow:hidden}
+#performanceMetadata>summary{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 14px;cursor:pointer;list-style:none;color:#b9e8f4;font-size:13px;font-weight:800;letter-spacing:.035em}
+#performanceMetadata>summary::-webkit-details-marker{display:none}
+#performanceMetadata>summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);flex:none;margin-right:3px}
+#performanceMetadata[open]>summary::before{transform:rotate(45deg)}
+#performanceMetadata[open]>summary{border-bottom:1px solid #244554}
+#performanceMetadata .perf-body{display:grid;gap:14px;padding:12px 14px 14px}
+#performanceMetadata .perf-group{min-width:0;margin:0;padding:0;border:0}
+#performanceMetadata .perf-group+.perf-group{padding-top:12px;border-top:1px solid #244554}
+#performanceMetadata .perf-group-title{margin:0 0 8px;font-size:11px;line-height:1.35;letter-spacing:.09em;text-transform:uppercase;font-weight:800;color:#85c3d6}
+#performanceMetadata .perf-group-title small{display:inline;font-size:11px;letter-spacing:0;text-transform:none;font-weight:400;color:#93acb8}
+#performanceMetadata .perf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#performanceMetadata .perf-field{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0;color:#a8c0cc;font-size:12px;line-height:1.35;font-weight:600}
+#performanceMetadata .perf-wide{grid-column:span 2}
+#performanceMetadata .perf-field>input,#performanceMetadata .perf-field>select{display:block;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;height:40px!important;min-height:40px!important;margin:0!important;padding:7px 10px!important;background:#031722!important;color:#e5f2f7!important;border:1px solid #2b4c5d!important;border-radius:6px!important;font:inherit!important;font-size:14px!important;font-weight:400!important;line-height:1.4!important;color-scheme:dark;outline-offset:2px}
+#performanceMetadata .perf-field>select{appearance:none;padding-right:30px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2397bdcd' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important}
+#performanceMetadata .perf-field>input:focus,#performanceMetadata .perf-field>select:focus{border-color:#45bddb!important;outline:1px solid #45bddb}
+#performanceMetadata .perf-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+#performanceMetadata .perf-options.perf-tags{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+#performanceMetadata .perf-option{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;min-width:0;min-height:38px;box-sizing:border-box;padding:7px 9px!important;margin:0!important;border:1px solid #244554;border-radius:6px;background:#071e2a;color:#c5d8e2;font-size:12px;line-height:1.3;cursor:pointer;overflow-wrap:anywhere}
+#performanceMetadata .perf-option:has(input:checked){background:#0b303d;border-color:#36839a;color:#d9f4fc}
+#performanceMetadata .perf-option:focus-within{outline:2px solid #45bddb;outline-offset:1px}
+#performanceMetadata .perf-option>input[type="checkbox"]{appearance:auto!important;-webkit-appearance:checkbox!important;display:inline-block!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;padding:0!important;margin:0!important;accent-color:#41bad9;cursor:pointer}
+#performanceMetadata .perf-note{display:block;margin:8px 0 0;color:#96afbd;font-size:11px;line-height:1.5}
+@media(min-width:1051px){
+  #performanceMetadata .perf-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #performanceMetadata .perf-options:not(.perf-tags){grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:480px){
+  #performanceMetadata .perf-body{padding:10px;gap:12px}
+  #performanceMetadata>summary{font-size:12px;padding:10px}
+  #performanceMetadata .perf-fields{gap:8px}
+  #performanceMetadata .perf-option{font-size:11px;padding:6px!important;min-height:42px}
+  #performanceMetadata .perf-options.perf-tags{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #performanceMetadata .perf-group-title small{display:block;margin-top:3px}
+}
