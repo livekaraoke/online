@@ -506,7 +506,12 @@
       ["guitar tuning","guitarTuning"],
       ["guitar strings","guitarStrings"],
       ["loop slot","loopSlot"],
-      ["looping","looping"]
+      ["looping","looping"],
+      ["type","type"],
+      ["singer screen","singerScreen"],
+      ["drum prompter","drumPrompter"],
+      ["visible for","visibleFor"],
+      ["visible for types","visibleForTypes"]
     ]);
     const result = {};
     String(text || "").split("\n").forEach(line => {
@@ -873,7 +878,12 @@
       "Current Reliability: " + ($("perfReliability")?.value || "Unknown"),
       "Current Suitable Acts: " + ($("perfMode")?.value.trim() || "Unknown"),
       "Current Set Position: " + ($("perfPosition")?.value.trim() || "Unknown"),
-      "Current Crowd Function: " + (crowd || "Unknown")
+      "Current Crowd Function: " + (crowd || "Unknown"),
+      "Current Venue Fit: " + ($("perfVenueFit")?.value.trim() || "Unknown"),
+      "Current Duration Seconds: " + ($("perfDuration")?.value || "Unknown"),
+      "Current Lyrics Applicable: " + ($("perfLyricsNA")?.checked ? "no" : "yes"),
+      "Current Chords Required: " + ($("perfChordsRequired")?.checked ? "yes" : "no"),
+      "Current Timing Required: " + ($("perfTimingRequired")?.checked ? "yes" : "no")
     ].join("\n");
 
     const sectionInstruction = includeSections
@@ -1024,7 +1034,21 @@
       youtubeLinks: getYoutubeLinks(),
       youtubeLinkLabels: getYoutubeLinkLabels(),
       youtube: getYoutubeLinks()[0] || "",
-      songNote: $("hostNoteInput")?.value || ""
+      songNote: $("hostNoteInput")?.value || "",
+      performance: {
+        genre: $("perfGenre")?.value || "",
+        energy: $("perfEnergy")?.value || "",
+        reliability: $("perfReliability")?.value || "",
+        mode: $("perfMode")?.value || "",
+        position: $("perfPosition")?.value || "",
+        duration: $("perfDuration")?.value || "",
+        venueFit: $("perfVenueFit")?.value || "",
+        lyricsNA: !!$("perfLyricsNA")?.checked,
+        chordsRequired: !!$("perfChordsRequired")?.checked,
+        timingRequired: !!$("perfTimingRequired")?.checked,
+        timingVerified: !!$("perfTimingVerified")?.checked,
+        crowdFunction: [...document.querySelectorAll("[data-crowd-tag]:checked")].map(node => node.dataset.crowdTag)
+      }
     });
   }
 
@@ -1062,6 +1086,23 @@
     applyGuitarTuningState(state.guitarTuning || {name:"Standard Tuning",strings:["E","A","D","G","B","e"]});
     setYoutubeLinks(state.youtubeLinks || [state.youtube || ""], state.youtubeLinkLabels || []);
     if ($("hostNoteInput")) $("hostNoteInput").value = state.songNote || "";
+    if (state.performance) {
+      if ($("perfGenre")) $("perfGenre").value = state.performance.genre || "";
+      if ($("perfEnergy")) $("perfEnergy").value = state.performance.energy || "";
+      if ($("perfReliability")) $("perfReliability").value = state.performance.reliability || "";
+      if ($("perfMode")) $("perfMode").value = state.performance.mode || "";
+      if ($("perfPosition")) $("perfPosition").value = state.performance.position || "";
+      if ($("perfDuration")) $("perfDuration").value = state.performance.duration || "";
+      if ($("perfVenueFit") && !$("perfVenueFit").disabled) $("perfVenueFit").value = state.performance.venueFit || "";
+      if ($("perfLyricsNA")) $("perfLyricsNA").checked = state.performance.lyricsNA === true;
+      if ($("perfChordsRequired")) $("perfChordsRequired").checked = state.performance.chordsRequired === true;
+      if ($("perfTimingRequired")) $("perfTimingRequired").checked = state.performance.timingRequired === true;
+      if ($("perfTimingVerified")) $("perfTimingVerified").checked = state.performance.timingVerified === true;
+      const crowd = new Set((state.performance.crowdFunction || []).map(value => String(value).toLowerCase()));
+      document.querySelectorAll("[data-crowd-tag]").forEach(node => {
+        node.checked = crowd.has(String(node.dataset.crowdTag || "").toLowerCase());
+      });
+    }
     render();
     updateEditingStatus();
     historyApplying = false;
