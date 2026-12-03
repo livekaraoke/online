@@ -1,0 +1,46 @@
+/* LyricView grouped performance metadata and temporary arrangement controls. */
+html body.host-lyric-view-page #performanceSongReference .performance-loop-stack>.lv-combined-reference{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center!important;
+ min-width:0!important;min-height:54px!important;box-sizing:border-box;padding:8px 10px!important;margin:0!important;gap:0!important;
+}
+html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:4px;padding:0 6px;box-sizing:border-box;
+}
+html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div+div{border-left:1px solid #244554}
+html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div>small{
+ color:#20b8d7!important;font-size:10px!important;line-height:1.15!important;letter-spacing:.055em;font-weight:850!important;white-space:nowrap;margin:0!important;
+}
+html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div>strong{
+ color:#e7f6fc!important;font-size:clamp(16px,2.2vw,24px)!important;line-height:1.15!important;font-weight:850!important;
+ text-align:center!important;overflow-wrap:anywhere;max-width:100%;margin:0!important;
+}
+html body.host-lyric-view-page #performanceSongReference #performanceLoopingCard[data-looping="yes"]>strong{color:#56e4a4!important}
+html body.host-lyric-view-page #performanceSongReference #performanceLoopingCard[data-looping="no"]>strong{color:#93acb8!important}
+html body.host-lyric-view-page #performanceSongReference .lv-preset-reference>div{grid-column:span 1}
+html body.host-lyric-view-page #performanceMoreDetailsCard .performance-more-details-content{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:10px!important;
+}
+html body.host-lyric-view-page #performanceMoreDetailsCard #ls26MetronomeCard{
+ order:0;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
+}
+html body.host-lyric-view-page #temporaryTransposeCard{
+ order:1;display:grid;align-content:center;gap:8px;min-width:0;box-sizing:border-box;padding:11px 14px;
+ border:1px solid rgba(43,91,111,.78);border-radius:11px;background:linear-gradient(180deg,#05202b,#041821);color:#dcecf1;
+}
+#temporaryTransposeCard>small{color:#20c7e9;font-size:.68rem;font-weight:900;letter-spacing:.11em}
+#temporaryTransposeCard .lv-transpose-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#temporaryTransposeCard .lv-transpose-fields>label{display:grid;gap:4px;min-width:0;font-size:11px;color:#a9c5d2;font-weight:700}
+#temporaryTransposeCard .lv-transpose-fields>label:first-child{grid-column:1/-1}
+#temporaryTransposeCard select{min-width:0!important;width:100%!important;box-sizing:border-box;height:34px!important;min-height:34px!important;padding:4px 7px!important;color:#e3f5fc!important;background:#071e2b!important;border:1px solid #31596c!important;border-radius:6px;color-scheme:dark;font:inherit}
+#temporaryTransposeCard select:disabled{opacity:.5}
+#temporaryTransposeStatus{font-size:12px;line-height:1.4;font-weight:800;color:#9be7f3;overflow-wrap:anywhere}
+#temporaryTransposeReset{min-height:32px!important;padding:5px 8px!important;color:#b8e4ed!important;background:#092d3b!important;border:1px solid #357188!important;border-radius:6px;font-size:10px;font-weight:800}
+#temporaryTransposeReset:disabled{opacity:.45}
+#temporaryTransposeCard .lv-transpose-note{font-size:10px;line-height:1.35;color:#9cb4bf}
+@media(max-width:520px){
+ html body.host-lyric-view-page #performanceSongReference .performance-loop-stack>.lv-combined-reference{padding:7px 3px!important}
+ html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div{padding-inline:3px}
+ html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div>small{font-size:8px!important}
+ html body.host-lyric-view-page #performanceSongReference .lv-combined-reference>div>strong{font-size:15px!important}
+ html body.host-lyric-view-page #performanceMoreDetailsCard .performance-more-details-content{grid-template-columns:1fr!important}
+}
