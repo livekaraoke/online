@@ -550,6 +550,7 @@
       const played = playedIds.has(String(song.firebaseId));
       row.className = "song-table-row"+(song.firebaseId===selectedId?" is-selected":"")+(note?" personal-note-row":"")+(played?" is-played":"")+rotationHighlight(song);
       row.dataset.id = song.firebaseId;
+      row.dataset.alphabetGroup = group;
 
       row.innerHTML = `
 
@@ -622,7 +623,8 @@
         '<div class="empty-state">No songs match the current filters.</div>';
     }
 
-    renderAlphabetNav(alphabeticOrder() ? groups : new Set());
+    // Navigation remains available even when alphabetical sections are not rendered.
+    renderAlphabetNav(groups);
     updateSelected();
     const session=window.LK?.sessionTools?.getSession?.()||{},pub=window.LK?.sessionTools?.getPublicList?.()||{};
     const sessionList=setlists.find(x=>x.id===(session.setlistId||session.publicSetlistId||pub.setlistId));
@@ -1181,9 +1183,10 @@
       const targetId =
         `letter-${letter.dataset.letter === "#" ? "number" : letter.dataset.letter}`;
 
-      const target=document.getElementById(targetId),list=$("songRows");
+      const list=$("songRows");
+      const target=document.getElementById(targetId)||Array.from(list.querySelectorAll("[data-alphabet-group]")).find(row=>row.dataset.alphabetGroup===letter.dataset.letter);
       if(target)list.scrollTo({top:target.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop,behavior:'smooth'});
-      document.querySelectorAll('[data-letter]').forEach(x=>x.classList.toggle('active',x===letter));
+      if(target)document.querySelectorAll('[data-letter]').forEach(x=>x.classList.toggle('active',x===letter));
     }
   });
 
