@@ -601,6 +601,39 @@
     return {name,strings};
   }
 
+  // Reuse the shared setlist cache rather than reading Firestore for every song.
+  let setlistMembershipGeneration = 0;
+  async function renderSongSetlistMembership(id = currentSongId) {
+    const row = $("songSetlistMembership"), tags = $("songSetlistTags");
+    if (!row || !tags || !id) return;
+    const generation = ++setlistMembershipGeneration;
+    row.hidden = false;
+    tags.textContent = "Loading setlists…";
+    tags.classList.add("is-setlist-status");
+    try {
+      const snapshot = await window.LS26Data.collection("lyricsSetlists");
+      if (generation !== setlistMembershipGeneration || id !== currentSongId) return;
+      const names = snapshot.docs.map(doc => doc.data() || {})
+        .filter(list => Array.isArray(list.songIds) && list.songIds.includes(id))
+        .map(list => String(list.name || "").trim() || "Untitled Setlist")
+        .sort((a,b) => a.localeCompare(b, undefined, {sensitivity:"base"}));
+      tags.replaceChildren();
+      tags.classList.toggle("is-setlist-status", !names.length);
+      if (!names.length) { tags.textContent = "No setlists"; return; }
+      for (const name of names) {
+        const tag = document.createElement("span");
+        tag.className = "song-setlist-tag";
+        tag.textContent = name;
+        tags.append(tag);
+      }
+    } catch (error) {
+      if (generation !== setlistMembershipGeneration || id !== currentSongId) return;
+      tags.classList.add("is-setlist-status");
+      tags.textContent = "Setlists unavailable";
+      console.warn("Could not load song setlist membership:", error);
+    }
+  }
+
   function renderGuitarTuning(song) {
     const card = $("guitarTuningCard");
     if (!card) return;
@@ -2570,6 +2603,7 @@
           updatedAt:firebase.firestore.FieldValue.serverTimestamp()
         },{merge:true});
         LS26Data.invalidate("lyricsSetlists");
+        void renderSongSetlistMembership(currentSongId);
         window.LS26?.toast("Song added to setlist");
         close();
       }catch(error){
@@ -2966,6 +3000,7 @@
       setInfo(currentSong);
       await loadRequesterCardsContext();
       renderGuitarTuning(currentSong);
+      void renderSongSetlistMembership(currentSongId);
       renderSections(currentSong);
       await loadSlaveLyricsOptions();
       window.LS26Performance = {
