@@ -424,6 +424,7 @@
   }
 
   function render() {
+    window.LS26PlayCount?.prepare(songs);
     const playedIds = currentPlayedSongIds();
     syncNotesControls();
     visibleSongs = filteredSongs();
@@ -480,7 +481,7 @@
           <small>${LyricsCommon.escapeHTML(ArtistNames.display(song.artist))}${song.year ? " · "+LyricsCommon.escapeHTML(song.year) : ""}${note ? ` <span class="personal-note-badge" title="${LyricsCommon.escapeHTML(note.label)}">Note · ${LyricsCommon.escapeHTML(note.label)}</span>` : ""}</small>
         </button>
 
-        <span class="library-placeholder-cell">-</span>
+        <span class="library-placeholder-cell">${(window.LS26PlayCount?.cell(song,(window.LS26BestNext?.recencyDot?.(song)||"—"))||(window.LS26BestNext?.recencyDot?.(song)||"—"))}</span>
         <strong class="key-cell">
           ${LyricsCommon.escapeHTML(song.key || "—")}
         </strong>
@@ -1178,5 +1179,6 @@
   window.addEventListener("pagehide", saveViewState);
   window.addEventListener("beforeunload", saveViewState);
 
+  window.LS26PlayCount?.init(()=>{if(songs.length){const rows=$("songRows"),top=rows.scrollTop;render();rows.scrollTop=top;}});
   loadData();
 })();
