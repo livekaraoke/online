@@ -91,22 +91,29 @@
     }catch(error){if(version===generation)$('reminderSaveStatus').textContent=errorText(error)+' Your reminder has been kept.';}
     finally{setBusy(false);}
   }
-  function badge() {
+  const quietSidebar=()=>/\/(?:db-logs|database-manager|analytics-reports|prompter-remote)(?:\.html)?\/?$/i.test(location.pathname)&&!manage;
+  const countCacheKey=()=>user?'ls26:reminder-count:v1:'+contextKey():null;
+  function cachedCount(){
+    try{const key=countCacheKey(),c=key&&JSON.parse(localStorage.getItem(key)||'null');return c&&Number.isInteger(c.count)&&c.count>=0&&Date.now()-c.at>=0&&Date.now()-c.at<15*60000?c:null;}catch(_){return null;}
+  }
+  function badge(){
+    if(user&&pendingReady&&!pendingError)try{localStorage.setItem(countCacheKey(),JSON.stringify({count:pending.length,at:Date.now()}));}catch(_){}
     const el=$('sidebarReminderBadge');
     if(el){
-      el.classList.toggle('hidden',!user);
-      el.textContent=pendingError?'!':pendingReady?String(pending.length):'…';
-      el.title=pendingError||`${pending.length} pending reminders`;
-      el.setAttribute('aria-label',pendingError?'Reminder count unavailable':`${pending.length} pending reminders`);
+      const cached=!pendingReady?cachedCount():null;
+      const count=!user?null:pendingReady&&!pendingError?pending.length:cached?.count??null;
+      el.textContent=count===null?'':String(count);
+      el.hidden=!count;el.classList.toggle('hidden',!count);
+      el.title=cached?'Last known count · updated '+new Date(cached.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):count===null?'Reminder count unavailable':count+' pending reminders';
+      el.setAttribute('aria-label',el.title);
+      const link=el.closest('a');if(link)link.title=count===null?'Reminders · count unavailable on this page':'Reminders · '+el.title;
     }
-    // Share the authoritative pending subscription with Dashboard; never
-    // install a second listener or copy reminders into another collection.
     window.dispatchEvent(new CustomEvent('ls26:reminders-pending',{
       detail:{uid:user?.uid||null,ready:pendingReady,error:pendingError,reminders:pending.slice()}
     }));
   }
   function subscribePending() {
-    if(!user||unsubscribe||(!$('sidebarReminderBadge')&&!manage)||location.pathname.endsWith('/db-logs.html')){badge();return;}
+    if(!user||unsubscribe||(!$('sidebarReminderBadge')&&!manage)||quietSidebar()){badge();return;}
     const version=generation;
     unsubscribe=collection().where('createdBy','==',user.uid).where('status','==','pending').onSnapshot(snap=>{
       if(version!==generation)return;
@@ -164,6 +171,7 @@
   }
   window.LS26.openReminder=open;
   window.addEventListener('ls26:sidebar-ready',subscribePending);
+  window.addEventListener('storage',event=>{if(quietSidebar()&&event.key===countCacheKey())badge();});
   window.addEventListener('pagehide',()=>{unsubscribe?.();unsubscribe=null;});
   window.addEventListener('pageshow',subscribePending);
   if(manage){
