@@ -2733,6 +2733,14 @@
 
 
   function bindUi() {
+    window.addEventListener("ls26:back-to-top",()=>{
+      leadInMotion=null;
+      cancelAnimationFrame(relativeScrollFrame);
+      relativeScrollFrame=0;
+      if(autoScrollOn)startAutoScroll();
+      window.LS26TimedView?.suspend?.();
+      sectionPauseStartsAt=0;sectionPauseUntil=0;clearSectionPauseCountdown();
+    });
     const leadInInput = $("lyricLeadInSeconds");
     if (leadInInput) {
       leadInInput.value = String(leadInSeconds);
