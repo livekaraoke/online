@@ -41,6 +41,10 @@
   let relativeScrollFrame = 0;
   let scrollTimer = null;
   let autoScrollOn = false;
+  const leadInKey = "ls26:lyricLeadInSeconds:v1";
+  let leadInSeconds = 3, leadInMotion = null;
+  try { const saved = localStorage.getItem(leadInKey); if (saved !== null && Number.isFinite(Number(saved))) leadInSeconds = Math.max(0, Math.min(15, Number(saved))); } catch (_) {}
+
   let sectionPauseUntil = 0;
   let sectionPauseStartsAt = 0;
   let lastSectionPauseIndex = -1;
@@ -1375,6 +1379,7 @@
   }
 
   function scrollToSection(index) {
+    leadInMotion = null;
     if (!sectionEls.length) return;
     cancelAnimationFrame(relativeScrollFrame);
     manualSectionUntil=Date.now()+650;
@@ -1409,7 +1414,7 @@
   }
 
   function updateSectionProgress() {
-    if (!sectionEls.length) return;
+    if (!sectionEls.length || leadInMotion) return;
     if(window.LS26TimedView?.enabled()){
       updateGuitarTuningStickyState();updateQuickToolsStickyState();return;
     }
@@ -1481,6 +1486,7 @@
   });
 
   function smoothRelativeScroll(direction) {
+    leadInMotion = null;
     cancelAnimationFrame(relativeScrollFrame);
     manualSectionUntil=Date.now()+750;
     const amount = window.innerHeight * .5 * direction;
@@ -2614,9 +2620,31 @@
     dialog.showModal();
   }
 
+  // Device-local lead-in speed; no song or session data is changed.
+  function beginLeadIn() {
+    leadInMotion = null;
+    const first = sectionEls[0];
+    if (!first || leadInSeconds <= 0 || currentSectionIndex !== 0 || window.LS26TimedView?.enabled()) return;
+    if (first.getBoundingClientRect().top <= performanceActivationAnchor() + 2) return;
+    leadInMotion = {from:window.scrollY, started:performance.now(), duration:leadInSeconds * 1000};
+  }
+  function advanceLeadIn(now) {
+    if (!leadInMotion) return false;
+    const first = sectionEls[0];
+    if (!first) { leadInMotion = null; return false; }
+    const m = leadInMotion;
+    const target = Math.max(m.from, Math.min(document.documentElement.scrollHeight-window.innerHeight, window.scrollY + first.getBoundingClientRect().top - performanceActivationAnchor()));
+    const t = Math.max(0, Math.min(1, (now-m.started)/m.duration));
+    const eased = t*t*(3-2*t);
+    window.scrollTo({top:m.from+(target-m.from)*eased,behavior:"instant"});
+    if (t >= 1) { leadInMotion = null; updateSectionProgress(); }
+    return true;
+  }
+
   function startAutoScroll() {
     const wasOff = !autoScrollOn;
     autoScrollOn = !autoScrollOn;
+    if (!autoScrollOn) leadInMotion = null;
     // Synchronous gesture event: linked audio can unlock before any awaited work.
     window.dispatchEvent(new CustomEvent("ls26:scroll-state",{detail:{playing:autoScrollOn}}));
 
@@ -2648,6 +2676,7 @@
       if(window.LS26TimedView?.enabled())return;
       let last = performance.now();
       let fractionalY = 0;
+      beginLeadIn();
 
       const tick = now => {
         if (!autoScrollOn) return;
@@ -2655,6 +2684,7 @@
 
         const dt = Math.min(50, Math.max(0, now - last));
         last = now;
+        if (leadInMotion && !document.hidden) { if (advanceLeadIn(now)) { scrollTimer = requestAnimationFrame(tick); return; } }
 
         if (!document.hidden && !window.LS26SingerBridge?.countingIn() && Date.now()>=manualSectionUntil && Date.now()>=sectionPauseUntil) {
           fractionalY += dt * AUTO_SCROLL_BASE_PX_PER_MS * sectionScrollSpeedForIndex(currentSectionIndex);
@@ -2703,6 +2733,18 @@
 
 
   function bindUi() {
+    const leadInInput = $("lyricLeadInSeconds");
+    if (leadInInput) {
+      leadInInput.value = String(leadInSeconds);
+      leadInInput.addEventListener("change", () => {
+        const value = Number(leadInInput.value);
+        leadInSeconds = Number.isFinite(value) ? Math.max(0,Math.min(15,value)) : 3;
+        leadInInput.value = String(leadInSeconds);
+        try { localStorage.setItem(leadInKey,String(leadInSeconds)); } catch (_) {}
+      });
+    }
+    for (const event of ["wheel","touchstart"]) window.addEventListener(event,()=>{leadInMotion=null;},{passive:true});
+
     if ($("exitBtn")) $("exitBtn").onclick = () => location.href = LS26.url("library.html");
 
     const quickTools=$("performanceQuickInfo");
