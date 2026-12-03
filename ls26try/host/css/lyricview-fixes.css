@@ -2610,3 +2610,28 @@ body.host-lyric-view-page #slaveLyricsSelect.ls26-slave-lyrics-unavailable:focus
     font-size:24px!important;
   }
 }
+
+/* Current song setlist membership: compact, read-only reference row. */
+html body.host-lyric-view-page #songSetlistMembership[hidden]{display:none!important}
+html body.host-lyric-view-page #songSetlistMembership{
+  display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;
+  box-sizing:border-box;min-width:0;margin:6px 14px 8px;padding:8px 10px;
+  border:1px solid #285368;border-radius:8px;background:#041b27;
+}
+#songSetlistMembership .song-setlist-heading{
+  flex:0 0 auto;color:var(--ls-accent,#42c4e6);font-size:10px;font-weight:900;letter-spacing:.07em;
+}
+#songSetlistTags{display:flex;align-items:center;flex:1 1 0;min-width:0;gap:5px;flex-wrap:wrap}
+#songSetlistTags .song-setlist-tag{
+  display:inline-block;box-sizing:border-box;max-width:100%;padding:5px 9px;
+  border:1px solid #36768a;border-radius:5px;background:#0a3242;
+  color:#ccecf5;font-size:12px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;
+}
+#songSetlistTags.is-setlist-status{color:#8ba9b8;font-size:12px;line-height:1.4}
+html body.host-lyric-view-page #performanceSongReference>#performanceMoreDetailsCard{
+  grid-column:1/-1!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;justify-self:stretch!important;
+}
+@media(max-width:480px){
+  html body.host-lyric-view-page #songSetlistMembership{margin-inline:8px;gap:5px 8px;padding:7px 8px}
+  #songSetlistTags{flex-basis:100%}
+}
