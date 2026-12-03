@@ -158,7 +158,7 @@
     window.LS26.openAppUpdates=()=>toast('App Updates is loading. Please try again.');
     window.LS26.openReminder=()=>toast('Reminders is loading. Please try again.');
     const reminderStyle=document.createElement('link');reminderStyle.rel='stylesheet';reminderStyle.href=url('shared/tools.css?v=20260925-tools');document.head.append(reminderStyle);
-    const reminderScript=document.createElement('script');reminderScript.src=url('shared/reminders.js?v=20260925-tools');document.head.append(reminderScript);
+    const reminderScript=document.createElement('script');reminderScript.src=url('shared/reminders.js?v=20261203-sidebar-count-v2');document.head.append(reminderScript);
     const creator=document.querySelector('.creator-topbar');if(creator)stack.append(creator);
     mountFullscreen();
     $('ls26LyricLink').onclick=e=>{e.preventDefault();const items=window.LK?.sessionTools?.getRunOrder?.()||[];const song=items.find(i=>i.status==='playing');const target=song?.songId?url('host/lyricview.html?id='+encodeURIComponent(song.songId)+(song.requestId?'&requestId='+encodeURIComponent(song.requestId):'')):sessionStorage.getItem('ls26:lastSong');if(target)location.href=target;else toast('Choose a song in Library first.');};
