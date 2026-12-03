@@ -20,7 +20,7 @@
     try {
       if (window.LK_PUBLIC_CATALOGUE_V1?.["live-karaoke"] && window.LKPublicCatalogue) {
         const projected = await window.LKPublicCatalogue.load(db, "live-karaoke");
-        if (projected?.setlist && Array.isArray(projected.setlist.newSongIds)) return projected;
+        if(projected?.setlist&&Array.isArray(projected.setlist.newSongIds)){const ids=new Set(projected.setlist.newSongIds);return {...projected,songs:projected.songs.filter(song=>ids.has(song.id))};}
       }
     } catch (error) {
       console.info("Projected NEW songs unavailable; using the existing repertoire source.", error);

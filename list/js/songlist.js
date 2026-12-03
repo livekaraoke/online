@@ -62,12 +62,15 @@ function isSongUnavailable(song) {
 
 // Share one request subscription with the legacy availability and queue views.
 let legacySessionId="",legacyGeneration=0,legacyPerformanceUnsub=null,legacyRequestsReady=false,legacySessionKnown=false,legacyPerformanceRows=[];
+function legacyPublicSession(data){
+  return data.active===true&&data.practice!==true&&String(data.sessionType||data.type||'').trim().toLowerCase()!=='practice'&&data.isPrivate!==true&&data.private!==true&&!['private','internal','hidden','draft','unpublished'].includes(String(data.publicVisibility||data.visibility||'').trim().toLowerCase());
+}
 function startLiveRequestListener() {
   if(liveSessionUnsubscribe)return;
   liveSessionUnsubscribe=db.collection("karaokeControl").doc("currentSession").onSnapshot(doc=>{
-    const data=doc.exists?doc.data():{},id=data.active===true?String(data.activeSessionId||data.sessionId||""):"";
+    const data=doc.exists?doc.data():{},id=legacyPublicSession(data)?String(data.activeSessionId||data.sessionId||""):"";
     legacySessionKnown=true;
-    if(id===legacySessionId)return;
+    if(id===legacySessionId){if(!id){requestsOpen=false;currentSignupSession=null;showRequestsClosedOnly();}return;}
     const generation=++legacyGeneration;
     liveRequestsUnsubscribe?.();legacyPerformanceUnsub?.();liveRequestsUnsubscribe=null;legacyPerformanceUnsub=null;
     legacySessionId=id;legacyRequestsReady=false;liveSessionRequests=[];legacyPerformanceRows=[];
@@ -86,7 +89,7 @@ function startLiveRequestListener() {
       if(generation!==legacyGeneration)return;
       legacyPerformanceRows=snap.docs.map(doc=>doc.data()||{});refreshSessionSongStates();
     },error=>{if(generation===legacyGeneration)console.warn("Performance logs unavailable",error);});
-  },error=>{legacySessionKnown=false;legacyRequestsReady=false;console.warn("Current session unavailable",error);});
+  },error=>{++legacyGeneration;liveRequestsUnsubscribe?.();legacyPerformanceUnsub?.();liveRequestsUnsubscribe=legacyPerformanceUnsub=null;legacySessionKnown=false;legacyRequestsReady=false;legacySessionId="";currentSignupSession=null;requestsOpen=false;liveSessionRequests=[];legacyPerformanceRows=[];showRequestsClosedOnly();refreshSessionSongStates();console.warn("Current session unavailable",error);});
 }
 window.addEventListener("pagehide",()=>{
   ++legacyGeneration;liveSessionUnsubscribe?.();liveRequestsUnsubscribe?.();legacyPerformanceUnsub?.();
@@ -190,7 +193,9 @@ function updatePublicSetlistBanner() {
     "Venue Main Public Song List";
 }
 
+let publicSetlistGeneration=0;
 async function resolvePublicSetlist(configData) {
+  const generation=++publicSetlistGeneration;
   const setlistId = configData?.setlistId || "";
 
   if (!setlistId) {
@@ -202,6 +207,7 @@ async function resolvePublicSetlist(configData) {
 
   try {
     const snap = await db.collection("lyricsSetlists").doc(setlistId).get();
+    if(generation!==publicSetlistGeneration)return;
 
     if (!snap.exists) {
       console.warn("Selected public setlist no longer exists:", setlistId);
@@ -223,6 +229,7 @@ async function resolvePublicSetlist(configData) {
     selectedPublicSongIds = new Set(songIds);
     updatePublicSetlistBanner();
   } catch (error) {
+    if(generation!==publicSetlistGeneration)return;
     console.error("Could not resolve selected public setlist:", error);
     selectedPublicSetlist = null;
     selectedPublicSongIds = null;
@@ -250,6 +257,8 @@ function startPublicSetlistListener() {
     .doc("publicSongList")
     .onSnapshot(async doc => {
       await resolvePublicSetlist(doc.exists ? (doc.data() || {}) : {});
+      try{await loadLyricsSongs();}catch(error){console.warn("Could not load selected repertoire:",error);}
+      populateArtistFilter();
 
       // No page reload required: changing the Admin dropdown immediately
       // changes the public list for visitors who already have it open.
@@ -307,7 +316,7 @@ async function getCurrentSignupSession(showClosed = true) {
   const data = snap.exists ? snap.data() : {};
   const activeId = data.activeSessionId || data.sessionId;
 
-  if (data.active === true && activeId) {
+  if (legacyPublicSession(data) && activeId) {
     requestsOpen = true;
     currentSignupSession = { sessionId: data.sessionId, isTestSession: false };
     return {
@@ -1331,18 +1340,36 @@ function getSongText(song) {
   return `${song.title || ""} ${formatArtistName(song.artist)} ${song.year || ""}`.toLowerCase();
 }
 
+let publicLyricsComplete=false,publicLyricsLoadedIds=new Set(),publicLyricsPending=null;
 async function loadLyricsSongs() {
-  const snap = await db.collection("lyrics").get();
-  lyricsSongs = snap.docs.map(doc => {
-    const data = doc.data() || {};
-    return {
-      id: doc.id,
-      title: data.title || "",
-      artist: formatArtistName(data.artist || ""),
-      year: data.year || "",
-      publicSongListVisible: data.publicSongListVisible !== false
-    };
-  }).filter(song => song.title).sort(sortByTitle);
+  const convert=doc=>{
+    const data=doc.data()||{};
+    return {id:doc.id,title:data.title||"",artist:formatArtistName(data.artist||""),year:data.year||"",publicSongListVisible:data.publicSongListVisible!==false};
+  };
+  if(document.body.dataset.page!=="public-songlist"){
+    const snap=await db.collection("lyrics").get();lyricsSongs=snap.docs.map(convert).filter(song=>song.title).sort(sortByTitle);return;
+  }
+  if(publicLyricsPending)await publicLyricsPending;
+  if(publicLyricsComplete)return;
+  const work=(async()=>{
+    if(!(selectedPublicSongIds instanceof Set)){
+      const snap=await db.collection("lyrics").get();
+      lyricsSongs=snap.docs.map(convert).filter(song=>song.title).sort(sortByTitle);
+      publicLyricsComplete=true;return;
+    }
+    const ids=[...selectedPublicSongIds].filter(id=>typeof id==="string"&&id&&!publicLyricsLoadedIds.has(id));
+    const map=new Map(lyricsSongs.map(s=>[s.id,s]));
+    for(let i=0;i<ids.length;i+=10){
+      const chunk=ids.slice(i,i+10);
+      const snap=await db.collection("lyrics").where(firebase.firestore.FieldPath.documentId(),"in",chunk).get();
+      for(const doc of snap.docs){const song=convert(doc);if(song.title)map.set(song.id,song);}
+      // Missing records can be retried on a later selection change.
+      for(const doc of snap.docs)publicLyricsLoadedIds.add(doc.id);
+    }
+    lyricsSongs=[...map.values()].sort(sortByTitle);
+  })();
+  publicLyricsPending=work;
+  try{await work;}finally{if(publicLyricsPending===work)publicLyricsPending=null;}
 }
 
 function getSectionSongDisplay(item) {
@@ -1453,7 +1480,7 @@ async function getActiveSessionIdForQueue() {
   try {
     const snap = await db.collection("karaokeControl").doc("currentSession").get();
     const data = snap.exists ? snap.data() : {};
-    if (data.active === true && data.sessionId) {
+    if (legacyPublicSession(data) && data.sessionId) {
       currentSignupSession = { sessionId: data.sessionId, isTestSession: false };
       requestsOpen = true;
       return data.sessionId;
