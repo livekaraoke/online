@@ -27,13 +27,10 @@
     }
 
     const control = db.collection("karaokeControl");
-    const [settingsSnap, publicListSnap] = await Promise.all([
-      control.doc("liveKaraokeWebsiteSettings").get(),
-      control.doc("publicSongList").get()
-    ]);
-    const settings = settingsSnap.exists ? (settingsSnap.data() || {}) : {};
-    const fallback = publicListSnap.exists ? (publicListSnap.data() || {}) : {};
-    const setlistId = String(settings.defaultBrowseSetlistId || fallback.setlistId || "").trim();
+    const settingsSnap=await control.doc("liveKaraokeWebsiteSettings").get();
+    const settings=settingsSnap.exists?(settingsSnap.data()||{}):{};
+    let setlistId=String(settings.defaultBrowseSetlistId||"").trim();
+    if(!setlistId){const fallback=await control.doc("publicSongList").get();setlistId=String(fallback.data()?.setlistId||"").trim();}
     if (!setlistId) return { songs: [], setlist: null };
 
     const setlistSnap = await db.collection("lyricsSetlists").doc(setlistId).get();

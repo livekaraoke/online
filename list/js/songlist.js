@@ -60,45 +60,39 @@ function isSongUnavailable(song) {
   });
 }
 
+// Share one request subscription with the legacy availability and queue views.
+let legacySessionId="",legacyGeneration=0,legacyPerformanceUnsub=null,legacyRequestsReady=false,legacySessionKnown=false,legacyPerformanceRows=[];
 function startLiveRequestListener() {
-  if (liveSessionUnsubscribe) liveSessionUnsubscribe();
-
-  liveSessionUnsubscribe = db
-    .collection("karaokeControl")
-    .doc("currentSession")
-    .onSnapshot(doc => {
-      const data = doc.exists ? doc.data() : {};
-
-      const sessionId =
-        data.sessionId ||
-        data.activeSessionId ||
-        "";
-
-      if (liveRequestsUnsubscribe) {
-        liveRequestsUnsubscribe();
-        liveRequestsUnsubscribe = null;
-      }
-
-      liveSessionRequests = [];
-
-      if (!data.active || !sessionId) {
-        updateLiveRequestUi();
-        return;
-      }
-
-      liveRequestsUnsubscribe = db
-        .collection("publicSongRequests")
-        .where("sessionId", "==", sessionId)
-        .onSnapshot(snapshot => {
-          liveSessionRequests = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-          }));
-
-          updateLiveRequestUi();
-        });
-    });
+  if(liveSessionUnsubscribe)return;
+  liveSessionUnsubscribe=db.collection("karaokeControl").doc("currentSession").onSnapshot(doc=>{
+    const data=doc.exists?doc.data():{},id=data.active===true?String(data.activeSessionId||data.sessionId||""):"";
+    legacySessionKnown=true;
+    if(id===legacySessionId)return;
+    const generation=++legacyGeneration;
+    liveRequestsUnsubscribe?.();legacyPerformanceUnsub?.();liveRequestsUnsubscribe=null;legacyPerformanceUnsub=null;
+    legacySessionId=id;legacyRequestsReady=false;liveSessionRequests=[];legacyPerformanceRows=[];
+    currentSignupSession=id?{sessionId:id,isTestSession:false}:null;
+    requestsOpen=!!id;
+    if(id)showRequestsOpenPage();else showRequestsClosedOnly();
+    refreshSessionSongStates();
+    if(!id)return;
+    liveRequestsUnsubscribe=db.collection("publicSongRequests").where("sessionId","==",id).onSnapshot({includeMetadataChanges:true},snap=>{
+      if(generation!==legacyGeneration)return;
+      liveSessionRequests=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+      legacyRequestsReady=!snap.metadata?.fromCache&&!snap.metadata?.hasPendingWrites;
+      refreshSessionSongStates();updateLiveRequestUi();
+    },error=>{if(generation===legacyGeneration){legacyRequestsReady=false;console.warn("Request availability unavailable",error);}});
+    legacyPerformanceUnsub=db.collection("performanceLogs").where("sessionId","==",id).onSnapshot(snap=>{
+      if(generation!==legacyGeneration)return;
+      legacyPerformanceRows=snap.docs.map(doc=>doc.data()||{});refreshSessionSongStates();
+    },error=>{if(generation===legacyGeneration)console.warn("Performance logs unavailable",error);});
+  },error=>{legacySessionKnown=false;legacyRequestsReady=false;console.warn("Current session unavailable",error);});
 }
+window.addEventListener("pagehide",()=>{
+  ++legacyGeneration;liveSessionUnsubscribe?.();liveRequestsUnsubscribe?.();legacyPerformanceUnsub?.();
+  liveSessionUnsubscribe=liveRequestsUnsubscribe=legacyPerformanceUnsub=null;
+});
+window.addEventListener("pageshow",event=>{if(event.persisted&&document.body.dataset.page==="public-songlist")location.reload();});
 
 function updateLiveRequestUi() {
   renderPublicSongList();
@@ -552,8 +546,7 @@ async function initPublicSongList() {
   await reloadAll();
   startPublicSetlistListener();
   const sessionInfo = await getCurrentSignupSession(false);
-  if (!sessionInfo) { showRequestsClosedOnly(); return; }
-  showRequestsOpenPage();
+  if (!sessionInfo) showRequestsClosedOnly(); else showRequestsOpenPage();
   renderCategoryNav();
   renderPublicSongList();
   const searchInput = document.getElementById("searchInput");
@@ -1454,6 +1447,7 @@ function openInfoModal() {
 }
 
 async function getActiveSessionIdForQueue() {
+  if(legacySessionKnown)return legacySessionId;
   if (currentSignupSession?.sessionId) return currentSignupSession.sessionId;
 
   try {
@@ -1485,12 +1479,9 @@ async function fetchCurrentSessionRequests() {
   const sessionId = await getActiveSessionIdForQueue();
   if (!sessionId) return [];
 
-  const snap = await db.collection("publicSongRequests")
-    .where("sessionId", "==", sessionId)
-    .get();
-
-  const rows = snap.docs
-    .map(doc => ({ id: doc.id, ...doc.data() }))
+  const source=legacyRequestsReady&&legacySessionId===sessionId?liveSessionRequests:(await db.collection("publicSongRequests").where("sessionId","==",sessionId).get()).docs.map(doc=>({id:doc.id,...doc.data()}));
+  if(legacySessionKnown&&legacySessionId!==sessionId)return [];
+  const rows = source
     // QUEUE POPUP RULE:
     // Show only requests still waiting/active for the current session.
     // Completed, abandoned, deleted, cancelled etc. stay out of the public queue.
@@ -1739,53 +1730,22 @@ function clearSearchResults() {
   if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
 }
 
-async function refreshSessionSongStates() {
-  const sessionId = await getActiveSessionIdForQueue();
-  if (!sessionId) {
-    sessionRequestedKeys = new Set();
-    sessionPlayedKeys = new Set();
-    return;
+function refreshSessionSongStates() {
+  const requested=new Set(),played=new Set();
+  for(const data of liveSessionRequests){
+    const key=normalizeSongKey(data.songTitle||data.title,data.songArtist||data.artist);
+    if(!key||key==="|")continue;
+    if(isFinalUnavailableStatus(data.status))played.add(key);
+    else if(isQueueVisibleStatus(data.status))requested.add(key);
   }
-
-  const requested = new Set();
-  const played = new Set();
-
-  try {
-    const reqSnap = await db.collection("publicSongRequests").where("sessionId", "==", sessionId).get();
-    reqSnap.forEach(doc => {
-      const data = doc.data() || {};
-      const key = normalizeSongKey(data.songTitle || data.title, data.songArtist || data.artist);
-      if (!key || key === "|") return;
-      const status = String(data.status || "active").toLowerCase();
-      if (isFinalUnavailableStatus(status)) played.add(key);
-      else if (isQueueVisibleStatus(status)) requested.add(key);
-    });
-  } catch (error) {
-    console.error("Could not refresh publicSongRequests", error);
+  for(const data of legacyPerformanceRows){
+    const key=normalizeSongKey(data.songTitle||data.title,data.songArtist||data.artist);
+    if(key&&key!=="|")played.add(key);
   }
-
-  try {
-    const perfSnap = await db.collection("performanceLogs").where("sessionId", "==", sessionId).get();
-    perfSnap.forEach(doc => {
-      const data = doc.data() || {};
-      const key = normalizeSongKey(data.songTitle || data.title, data.songArtist || data.artist);
-      if (key && key !== "|") played.add(key);
-    });
-  } catch (error) {
-    // Safe fallback if this collection is not readable on the public page.
-    console.warn("Could not refresh performanceLogs", error);
-  }
-
-  const signature = JSON.stringify({ requested: [...requested].sort(), played: [...played].sort() });
-  if (signature === lastSessionSongStateSignature) return;
-
-  sessionRequestedKeys = requested;
-  sessionPlayedKeys = played;
-  lastSessionSongStateSignature = signature;
-
-  renderPublicSongList();
-  renderSearchResults();
-  updateCartCount();
+  const signature=JSON.stringify({requested:[...requested].sort(),played:[...played].sort()});
+  if(signature===lastSessionSongStateSignature)return;
+  sessionRequestedKeys=requested;sessionPlayedKeys=played;lastSessionSongStateSignature=signature;
+  renderPublicSongList();renderSearchResults();updateCartCount();
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -1796,8 +1756,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (artistSelect.value && input) input.value = "";
     renderSearchResults();
   });
-  refreshSessionSongStates();
-  setInterval(refreshSessionSongStates, 1000);
+  if(document.body.dataset.page==='public-songlist')startLiveRequestListener();
 });
 
 /************************************************************
