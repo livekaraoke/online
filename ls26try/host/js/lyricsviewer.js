@@ -95,7 +95,7 @@
     window.LS26BestNext?.filter(value);
   }
   function changeSort() {
-    if(filters.sort.value === "title")$("stickyFavToggle").checked=false;
+    if(filters.sort.value === "title"||filters.sort.value==="artist"||numericSortModes[filters.sort.value])$("stickyFavToggle").checked=false;
   }
 
   function compareTitles(a, b) {
@@ -298,6 +298,80 @@
     entries.forEach(([key,values,label])=>{const current=filters[key].value||restoredState?.[key]||'';filters[key].innerHTML='<option value="">'+label+'</option>'+values.map(v=>'<option value="'+LyricsCommon.escapeHTML(v)+'">'+LyricsCommon.escapeHTML(v)+(key==='decade'?'s':'')+'</option>').join('');filters[key].value=values.some(v=>String(v)===String(current))?current:'';});
   }
 
+  // Header sorting uses the same select as the filter panel.
+  const headerSortModes={
+    plays:["playsAsc","playsDesc"],key:["keyAsc","keyDesc"],
+    userBpm:["bpm","userBpmDesc"],originalBpm:["originalBpmAsc","originalBpmDesc"],
+    capo:["capoAsc","capoDesc"]
+  };
+  const numericSortModes={
+    playsAsc:["plays",1],playsDesc:["plays",-1],
+    keyAsc:["key",1],keyDesc:["key",-1],
+    bpm:["userBpm",1],userBpmDesc:["userBpm",-1],
+    originalBpmAsc:["originalBpm",1],originalBpmDesc:["originalBpm",-1],
+    capoAsc:["capo",1],capoDesc:["capo",-1]
+  };
+  const actionVisibilityKey="ls26:libraryExtraActionsVisible";
+  let extraActions=true;
+  try{extraActions=localStorage.getItem(actionVisibilityKey)!=="false";}catch(_){}
+  function sortValue(song,field){
+    if(personalNote(song))return null;
+    if(field==="plays")return window.LS26PlayCount?.value(song)??null;
+    const raw=song[field];
+    if(field==="key"){const key=String(raw??"").trim();return key&&!/^[-—–?]+$|^(unknown|n\/a|none)$/i.test(key)?key:null;}
+    if(field==="capo"&&(raw==null||String(raw).trim()===""||/^[-—–]+$/.test(String(raw))))return 0;
+    if(raw==null||String(raw).trim()==="")return null;
+    const n=Number(raw);return Number.isFinite(n)&&(field==="capo"?n>=0:n>0)?n:null;
+  }
+  function compareColumn(a,b,field,direction){
+    const av=sortValue(a,field),bv=sortValue(b,field);
+    if(av==null||bv==null)return Number(av==null)-Number(bv==null)||compareTitles(a,b);
+    const cmp=typeof av==="string"?av.localeCompare(bv,undefined,{numeric:true,sensitivity:"base"}):av-bv;
+    return cmp*direction||compareTitles(a,b);
+  }
+  function alphabeticOrder(){
+    return !$("stickyFavToggle").checked&&["title","artist"].includes(filters.sort.value);
+  }
+  function paintHeaderControls(){
+    const mode=filters.sort.value;
+    for(const button of document.querySelectorAll("[data-library-header]")){
+      const field=button.dataset.libraryHeader;
+      if(field==="actions"){
+        button.setAttribute("aria-expanded",String(extraActions));
+        button.dataset.indicator=extraActions?"−":"+";
+        button.title=extraActions?"Hide Edit song and Add to setlist":"Show Edit song and Add to setlist";
+      }else if(field==="title"){
+        button.dataset.indicator=mode==="artist"?"A":"";
+        button.querySelector("[data-header-label]").textContent=mode==="artist"?"ARTIST / SONG":"SONG / ARTIST";
+        button.title=mode==="artist"?"Sort by song title":"Sort by artist";
+      }else{
+        const pair=headerSortModes[field],active=pair?.includes(mode)&&!$("stickyFavToggle").checked;
+        button.dataset.indicator=active?(mode===pair[0]?"↑":"↓"):"";
+        button.disabled=field==="plays"&&!window.LS26PlayCount?.isCountMode();
+        button.title=button.disabled?"Select Play count in Filters to sort by plays":active?(mode===pair[0]?"Ascending; tap for descending":"Descending; tap for ascending"):"Tap to sort ascending";
+      }
+    }
+    document.body.classList.toggle("library-extra-actions-hidden",!extraActions);
+  }
+  function initHeaderControls(){
+    for(const button of document.querySelectorAll("[data-library-header]"))button.addEventListener("click",()=>{
+      const field=button.dataset.libraryHeader;
+      if(field==="actions"){
+        extraActions=!extraActions;
+        try{localStorage.setItem(actionVisibilityKey,String(extraActions));}catch(_){}
+        paintHeaderControls();requestAnimationFrame(syncSongTableHeaderAlignment);return;
+      }
+      if(field==="title")filters.sort.value=filters.sort.value==="artist"?"title":"artist";
+      else{
+        const pair=headerSortModes[field];if(!pair||button.disabled)return;
+        filters.sort.value=filters.sort.value===pair[0]?pair[1]:pair[0];
+      }
+      $("stickyFavToggle").checked=false;
+      render();$("songRows").scrollTop=0;saveViewState();
+    });
+    paintHeaderControls();
+  }
+
   function filteredSongs() {
     const query = filters.search.value.toLowerCase().trim();
     const chosenSetlist = setlists.find(
@@ -375,11 +449,9 @@
         (LyricsCommon.toDate(b.updatedAt)?.getTime() || 0) -
         (LyricsCommon.toDate(a.updatedAt)?.getTime() || 0)
       );
-    } else if (filters.sort.value === "bpm") {
-      list.sort((a, b) =>
-        (Number(a.userBpm) || 9999) -
-        (Number(b.userBpm) || 9999)
-      );
+    } else if (numericSortModes[filters.sort.value]) {
+      const [field,direction]=numericSortModes[filters.sort.value];
+      list.sort((a,b)=>compareColumn(a,b,field,direction));
     } else {
       list.sort(compareTitles);
     }
@@ -425,6 +497,8 @@
 
   function render() {
     window.LS26PlayCount?.prepare(songs);
+    if(/^plays(?:Asc|Desc)$/.test(filters.sort.value)&&!window.LS26PlayCount?.isCountMode())filters.sort.value="title";
+    paintHeaderControls();
     const playedIds = currentPlayedSongIds();
     syncNotesControls();
     visibleSongs = filteredSongs();
@@ -444,10 +518,10 @@
     let lastGroup = null;
 
     visibleSongs.forEach((song, index) => {
-      const group = groupFor(song.title);
+      const group = groupFor(filters.sort.value==="artist"?song.artist:song.title);
       groups.add(group);
 
-      if (!recommendationOrder() && group !== lastGroup) {
+      if (alphabeticOrder() && group !== lastGroup) {
         const header = document.createElement("div");
         header.className = "letter-row";
         header.id = `letter-${group === "#" ? "number" : group}`;
@@ -513,7 +587,7 @@
         '<div class="empty-state">No songs match the current filters.</div>';
     }
 
-    renderAlphabetNav(recommendationOrder() ? new Set() : groups);
+    renderAlphabetNav(alphabeticOrder() ? groups : new Set());
     updateSelected();
     const session=window.LK?.sessionTools?.getSession?.()||{},pub=window.LK?.sessionTools?.getPublicList?.()||{};
     const sessionList=setlists.find(x=>x.id===(session.setlistId||session.publicSetlistId||pub.setlistId));
@@ -1170,6 +1244,7 @@
   // Restore the exact library context the user left:
   // sidebar visibility, filters, setlist, sort, sticky favourites and scroll.
   applyImmediateRestoredState();
+  initHeaderControls();
   syncSidebarButton();
 
   updateStickyOffsets();
