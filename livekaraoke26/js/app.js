@@ -2432,13 +2432,28 @@
     continueToSongs();
   }
 
+  // Gig snapshots already include these fields. Fetch a venue only when it
+  // can supply missing public information; never use this cache for writes.
+  const venueReadFlights=new Map(),venueReadCache=new Map();
+  async function publicVenueDetails(e){
+    if(!e.venueId||(e.venue&&e.address&&(e.venueLocality||e.locality)&&(e.venueWebsite||e.website)&&(e.venueMapUrl||e.mapUrl)))return {};
+    const id=String(e.venueId),cached=venueReadCache.get(id);
+    if(cached&&Date.now()-cached.at<300000)return cached.value;
+    if(venueReadFlights.has(id))return venueReadFlights.get(id);
+    const work=(async()=>{
+      const snap=await db.collection('venues').doc(id).get();
+      const value=snap.exists?snap.data()||{}:{};
+      venueReadCache.set(id,{at:Date.now(),value});return value;
+    })();
+    venueReadFlights.set(id,work);
+    try{return await work;}finally{if(venueReadFlights.get(id)===work)venueReadFlights.delete(id);}
+  }
   async function showEventDetails(eventData, options={}){
     const e=eventData||{};
     let venueDoc={};
     if(e.venueId){
       try{
-        const snap=await db.collection("venues").doc(e.venueId).get();
-        if(snap.exists) venueDoc=snap.data()||{};
+        venueDoc=await publicVenueDetails(e);
       }catch(error){console.warn("Could not load venue details",error);}
     }
     const venueName=e.venue||venueDoc.name||e.name||"Live Gig";
