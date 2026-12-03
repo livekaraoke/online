@@ -75,6 +75,48 @@
     strings:["E","A","D","G","B","e"]
   };
   let capoDisplayShift = 0;
+  // Temporary view-only arrangement; never change currentSong or persist it.
+  let temporaryKeyShift=0, temporaryTransposeMode="chords", temporaryCapo=null;
+  function savedCapo(song){const n=Number(song?.capo);return Number.isFinite(n)&&n>=0?Math.trunc(n):0;}
+  function temporaryArrangement(base,step,mode,fret=null){
+    const capo=mode==="capo"?Math.max(0,Math.min(12,fret===null?base+step:Math.trunc(Number(fret)||0))):base;
+    return {capo,shift:step+base-capo};
+  }
+  function displayPerformanceKey(song){
+    const key=String(song?.key||"").trim();if(!key)return "–";
+    if(!temporaryKeyShift)return key;
+    const m=key.match(/^([A-G][#b♯♭]?)(\s+(?:major|minor|maj|min))$/i);
+    if(m)return transposeChordToken(m[1],temporaryKeyShift)+m[2];
+    return window.LS26Chords.isChord(key)?transposeChordToken(key,temporaryKeyShift):key+" ("+(temporaryKeyShift>0?"+":"")+temporaryKeyShift+")";
+  }
+  function updateTemporaryTranspose(){
+    if(!currentSong)return;
+    const base=savedCapo(currentSong),a=temporaryArrangement(base,temporaryKeyShift,temporaryTransposeMode,temporaryCapo);
+    chordShift=a.shift;capoDisplayShift=a.capo-base;
+    applyChordTranspose();setInfo(currentSong,true);
+    const fret=$("temporaryCapoFret"),mode=$("temporaryTransposeMode"),step=$("temporaryKeyShift"),line=$("temporaryTransposeStatus");
+    if(mode)mode.value=temporaryTransposeMode;
+    if(step)step.value=String(temporaryKeyShift);
+    if(fret){fret.disabled=temporaryTransposeMode!=="capo";fret.value=String(a.capo);if(!fret.value)fret.selectedIndex=0;}
+    const signed=n=>n>0?"+"+n:String(n);
+    if(line)line.textContent="Key: "+displayPerformanceKey(currentSong)+" · Capo: "+(a.capo||"None")+" · Shapes: "+signed(chordShift)+" st";
+    if($("temporaryTransposeReset"))$("temporaryTransposeReset").disabled=temporaryKeyShift===0&&capoDisplayShift===0&&temporaryTransposeMode==="chords";
+    window.dispatchEvent(new Event("resize"));
+  }
+  function bindTemporaryTranspose(){
+    const mode=$("temporaryTransposeMode"),step=$("temporaryKeyShift"),fret=$("temporaryCapoFret");
+    if(!mode||!step||!fret)return;
+    mode.onchange=()=>{temporaryTransposeMode=mode.value==="capo"?"capo":"chords";temporaryCapo=null;updateTemporaryTranspose();};
+    step.onchange=()=>{temporaryKeyShift=Math.max(-12,Math.min(12,Math.trunc(Number(step.value)||0)));temporaryCapo=null;updateTemporaryTranspose();};
+    fret.onchange=()=>{temporaryCapo=Number(fret.value);updateTemporaryTranspose();};
+    const reset=()=>{temporaryKeyShift=0;temporaryTransposeMode="chords";temporaryCapo=null;updateTemporaryTranspose();};
+    $("temporaryTransposeReset").onclick=reset;
+    window.addEventListener("ls26:song-ready",reset);
+    window.addEventListener("pageshow",event=>{if(event.persisted)reset();});
+  }
+
+
+
   let notesSaveTimer = null;
   let requesterContext = {
     sessionId:"",
@@ -217,15 +259,16 @@
     const tempo = performanceTempo?.get() || savedTempo;
     const original = toNumber(song.originalBpm);
     const time = song.timeSignature || song.time || "4/4";
-    const capo = song.capo === "" || song.capo == null ? "0" : song.capo;
+    const currentCapo=savedCapo(song)+capoDisplayShift;
+    const capo=currentCapo>0?String(currentCapo):"–";
 
     // SONG INFO sidebar
-    $("infoKey").textContent = song.key || "–";
+    $("infoKey").textContent = displayPerformanceKey(song);
     $("infoTime").textContent = time;
     $("infoCapo").textContent = capo;
     $("infoYear").textContent = song.year || "–";
     $("infoSongNotes").textContent = song.note || song.songNote || "No song notes.";
-    if ($("capoDisplayValue")) $("capoDisplayValue").textContent = String(toNumber(song.capo) || 0);
+    if ($("capoDisplayValue")) $("capoDisplayValue").textContent = capo;
 
     // Render BPM number and suffix separately so the number can be larger
     // while the "BPM" label stays smaller and centred beside it.
@@ -246,13 +289,13 @@
     renderBpmValue($("infoOriginalBpm"), original);
 
     // Current performance values in the sticky song title bar
-    if ($("quickKey")) $("quickKey").textContent = song.key || "–";
+    if ($("quickKey")) $("quickKey").textContent = displayPerformanceKey(song);
     if ($("quickTime")) $("quickTime").textContent = time;
     renderBpmValue($("quickTempo"), savedTempo);
     renderBpmValue($("quickOriginalBpm"), original);
     if ($("quickCapo")) {
       $("quickCapo").textContent = capo;
-      $("quickCapo").dataset.zero = String(Number(capo) === 0);
+      $("quickCapo").dataset.zero = String(!currentCapo);
     }
 
     const tempoTargets = [$("infoTempo"), $("quickTempo")].filter(Boolean);
@@ -323,6 +366,7 @@
     }).join("");
 
     $("quickLoopSlot").textContent = loopSlot;
+    if ($("quickPresetSlot")) $("quickPresetSlot").textContent = String(song?.presetSlot ?? "").trim() || "–";
     $("quickLooping").textContent = looping ? "YES" : "NO";
     $("performanceLoopingCard").dataset.looping = looping ? "yes" : "no";
     $("performanceSongDetails").textContent = details || "—";
@@ -881,6 +925,7 @@
 
     applySectionVisibility(false);
     renderHostNotes(song);
+    preparePlainChordTokens();
     applyChordTranspose();
     applyTabTranspose();
     updateSectionProgress();
@@ -1519,9 +1564,35 @@
     }
   }
 
+  // Wrap unformatted chord-only rows before timed playback binds its anchors.
+  function preparePlainChordTokens(){
+    for(const body of document.querySelectorAll(".host-section-body")){
+      if(body.closest(".is-tab,.is-host-note,.is-performance-note"))continue;
+      for(const row of window.LS26Chords.logicalLines(body,{locations:true}).reverse()){
+        const tokens=[...row.text.matchAll(/\S+/g)];
+        if(!tokens.some(t=>window.LS26Chords.isChord(t[0]))||!tokens.every(t=>window.LS26Chords.isChord(t[0])||/^[|:()x0-9.\-]+$/.test(t[0])))continue;
+        for(const token of tokens.reverse()){
+          const start=token.index,end=start+token[0].length;
+          if(!window.LS26Chords.isChord(token[0])||row.excluded.some(([a,b])=>a<end&&b>start))continue;
+          const segments=row.segments.filter(seg=>seg.start<end&&seg.end>start);
+          if(!segments.length||segments.some(seg=>!seg.node))continue;
+          const first=segments[0],last=segments.at(-1);
+          // Keep existing single-token formatting as the authoritative node.
+          const parent=first.node.parentElement;
+          if(parent?.matches("span,b,strong")&&parent.textContent.trim()===token[0]&&segments.every(seg=>parent.contains(seg.node)))continue;
+          const range=document.createRange();
+          range.setStart(first.node,first.offset+start-first.start);range.setEnd(last.node,last.offset+end-last.start);
+          const span=document.createElement("span");span.className="ls26-local-chord-token";
+          span.append(range.extractContents());range.insertNode(span);
+          span.dataset.originalChord=token[0];span.__ls26OriginalChordText=span.textContent;span.__ls26OriginalChordHtml=span.innerHTML;
+        }
+      }
+    }
+  }
+
   function captureOriginalChordText() {
     document.querySelectorAll(".host-section-body span, .host-section-body b, .host-section-body strong").forEach(el => {
-      if (el.dataset.originalChord || el.closest('[data-ls26-chord="exclude"]')) return;
+      if (el.dataset.originalChord || el.closest('[data-original-chord],[data-ls26-chord="exclude"],.is-tab,.is-host-note,.is-performance-note')) return;
 
       // Only capture the leaf-most formatted token. A parent span can include
       // leading spacing plus a nested <b>/<strong>; treating that whole parent
@@ -2733,6 +2804,7 @@
 
 
   function bindUi() {
+    bindTemporaryTranspose();
     window.addEventListener("ls26:back-to-top",()=>{
       leadInMotion=null;
       cancelAnimationFrame(relativeScrollFrame);
