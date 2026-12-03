@@ -318,7 +318,7 @@ async function getCurrentSignupSession(showClosed = true) {
 
   if (legacyPublicSession(data) && activeId) {
     requestsOpen = true;
-    currentSignupSession = { sessionId: data.sessionId, isTestSession: false };
+    currentSignupSession = { sessionId: activeId, isTestSession: false };
     return {
   sessionId: activeId,
   isTestSession: false
@@ -555,7 +555,8 @@ async function initPublicSongList() {
   await reloadAll();
   startPublicSetlistListener();
   const sessionInfo = await getCurrentSignupSession(false);
-  if (!sessionInfo) showRequestsClosedOnly(); else showRequestsOpenPage();
+  if(legacySessionKnown){currentSignupSession=legacySessionId?{sessionId:legacySessionId,isTestSession:false}:null;requestsOpen=!!legacySessionId;}
+  if (!(legacySessionKnown?legacySessionId:sessionInfo)) showRequestsClosedOnly(); else showRequestsOpenPage();
   renderCategoryNav();
   renderPublicSongList();
   const searchInput = document.getElementById("searchInput");
@@ -1358,15 +1359,15 @@ async function loadLyricsSongs() {
       publicLyricsComplete=true;return;
     }
     const ids=[...selectedPublicSongIds].filter(id=>typeof id==="string"&&id&&!publicLyricsLoadedIds.has(id));
-    const map=new Map(lyricsSongs.map(s=>[s.id,s]));
+    const map=new Map(lyricsSongs.map(s=>[s.id,s])),loaded=new Set(publicLyricsLoadedIds);
     for(let i=0;i<ids.length;i+=10){
       const chunk=ids.slice(i,i+10);
       const snap=await db.collection("lyrics").where(firebase.firestore.FieldPath.documentId(),"in",chunk).get();
       for(const doc of snap.docs){const song=convert(doc);if(song.title)map.set(song.id,song);}
       // Missing records can be retried on a later selection change.
-      for(const doc of snap.docs)publicLyricsLoadedIds.add(doc.id);
+      for(const doc of snap.docs)loaded.add(doc.id);
     }
-    lyricsSongs=[...map.values()].sort(sortByTitle);
+    lyricsSongs=[...map.values()].sort(sortByTitle);publicLyricsLoadedIds=loaded;
   })();
   publicLyricsPending=work;
   try{await work;}finally{if(publicLyricsPending===work)publicLyricsPending=null;}
