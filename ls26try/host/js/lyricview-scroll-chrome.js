@@ -34,7 +34,7 @@
     if(compact===value)return;
     compact=value;doc.body.classList.toggle(chromeClass,value);
     // Ignore layout/scroll-anchor adjustments from the changing header height.
-    layoutUntil=win.performance.now()+120;anchor=lastY=scrollY();
+    layoutUntil=win.performance.now()+650;anchor=lastY=scrollY();
     schedule();
   }
   function visibleRect(el){
