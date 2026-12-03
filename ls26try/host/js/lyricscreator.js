@@ -507,6 +507,7 @@
       ["guitar tuning","guitarTuning"],
       ["guitar strings","guitarStrings"],
       ["loop slot","loopSlot"],
+      ["preset slot","presetSlot"],
       ["looping","looping"],
       ["type","type"],
       ["singer screen","singerScreen"],
@@ -739,6 +740,7 @@
     setValue("yearInput", imported.year);
     setValue("timeSignatureInput", imported.timeSignature);
     setValue("loopSlotInput", imported.loopSlot);
+    setValue("presetSlotInput", imported.presetSlot);
 
     setValue("perfGenre", imported.genre);
     setImportedSelectValue("perfEnergy", imported.energy);
@@ -907,7 +909,7 @@
       "Research/verify year, original BPM, key, time signature and normal guitar tuning/capo where possible.",
       "Key should be my performance key if a target key is specified; mention the original key in Song Details or Host Notes when different.",
       "User BPM is the BPM I should use live; Original BPM is the recording tempo.",
-      "Fill Genre(s), Energy (low/medium/high), Vocal Difficulty (easy/medium/hard), Suitable Acts, Set Position, Venue Fit, Duration Seconds where reasonably useful. Leave Reliability and Loop Slot blank unless the host supplied them.",
+      "Fill Genre(s), Energy (low/medium/high), Vocal Difficulty (easy/medium/hard), Suitable Acts, Set Position, Venue Fit, Duration Seconds where reasonably useful. Leave Reliability, Loop Slot and Preset Slot blank unless the host supplied them.",
       "Fill Crowd Function only with useful LiveSuite tags such as warm-up, singalong, high energy, medium energy, chill, crowd participation, danceable, big finish, reliable favourite, request favourite.",
       "Do not mark timing as verified. Timing Required can be yes/no, but verification remains manual.",
       "Song Details should be short notable facts/meaning/context I can sometimes say to the audience.",
@@ -945,6 +947,7 @@
       "Guitar Tuning: Standard Tuning",
       "Guitar Strings: E A D G B e",
       "Loop Slot:",
+      "Preset Slot:",
       "Looping: no",
       "",
       "[Song Details]",
@@ -1035,6 +1038,7 @@
       year: $("yearInput")?.value || "",
       timeSignature: $("timeSignatureInput")?.value || "",
       loopSlot: $("loopSlotInput")?.value || "",
+      presetSlot: $("presetSlotInput")?.value || "",
       looping: $("loopingInput")?.value || "false",
       songDetails: $("songDetailsInput")?.value || "",
       guitarTuning: getCurrentGuitarTuning(),
@@ -1089,6 +1093,7 @@
     if ($("yearInput")) $("yearInput").value = state.year || "";
     if ($("timeSignatureInput")) $("timeSignatureInput").value = state.timeSignature || "";
     if ($("loopSlotInput")) $("loopSlotInput").value = state.loopSlot ?? "";
+    if ($("presetSlotInput")) $("presetSlotInput").value = state.presetSlot ?? "";
     if ($("loopingInput")) $("loopingInput").value = String(state.looping ?? "false");
     if ($("songDetailsInput")) $("songDetailsInput").value = state.songDetails || "";
     applyGuitarTuningState(state.guitarTuning || {name:"Standard Tuning",strings:["E","A","D","G","B","e"]});
@@ -2508,6 +2513,7 @@
     $("yearInput").value = loadedSong.year || "";
     $("timeSignatureInput").value = loadedSong.timeSignature || "4/4";
     $("loopSlotInput").value = loadedSong.loopSlot ?? "";
+    $("presetSlotInput").value = loadedSong.presetSlot ?? "";
     $("loopingInput").value = String(loadedSong.looping === true || ["true","yes"].includes(String(loadedSong.looping).toLowerCase()));
     $("songDetailsInput").value = loadedSong.songDetails || "";
     applyGuitarTuningState(loadedSong.guitarTuning || {
@@ -2567,6 +2573,7 @@
       year: $("yearInput").value,
       timeSignature: $("timeSignatureInput").value.trim() || "4/4",
       loopSlot: $("loopSlotInput").value === "" ? null : Number($("loopSlotInput").value),
+      presetSlot: $("presetSlotInput").value.trim() || null,
       looping: $("loopingInput").value === "true",
 
       // Preserve LyricView's saved song-level autoscroll speed when editing.
