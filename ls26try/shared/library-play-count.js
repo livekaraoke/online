@@ -101,7 +101,7 @@
     const mode=$("playCountMode"),period=$("playCountPeriod"),dates=$("playCountDates"),options=$("playCountOptions");
     if(mode)mode.value=opts.mode;if(period)period.value=opts.period;if(dates)dates.hidden=opts.period!=="custom";if(options)options.hidden=opts.mode!=="count";
     const head=root.document.querySelector(".library-placeholder-heading");
-    if(head){if(!head.dataset.rotationTitle){head.dataset.rotationTitle=head.title||"Venue rotation";head.dataset.rotationLabel=head.getAttribute("aria-label")||"Venue rotation";}head.textContent=opts.mode==="count"?"PLAYS":"●";head.title=opts.mode==="count"?"Recorded plays in selected period":head.dataset.rotationTitle;head.setAttribute("aria-label",opts.mode==="count"?"Recorded play count":head.dataset.rotationLabel);}
+    if(head){if(!head.dataset.rotationTitle){head.dataset.rotationTitle=head.title||"Venue rotation";head.dataset.rotationLabel=head.getAttribute("aria-label")||"Venue rotation";}const label=head.querySelector("[data-history-label]")||head;label.textContent=opts.mode==="count"?"PLAYS":"●";head.title=opts.mode==="count"?"Recorded plays in selected period":head.dataset.rotationTitle;head.setAttribute("aria-label",opts.mode==="count"?"Recorded play count":head.dataset.rotationLabel);}
     root.document.body.classList.toggle("library-count-plays",opts.mode==="count");
     paintStatus();
   }
@@ -130,5 +130,6 @@
     const n=counts.get(String(song.firebaseId||song.id))||0;
     return '<span class="library-play-total'+(n?" has-plays":"")+'" title="'+(partial?"Partial count: ":"Recorded plays: ")+n+'">'+(partial?"≥":"")+n+'</span>';
   }
-  return {init,prepare,cell,sessionEntries,bounds,count};
+  function value(song){return opts.mode==="count"&&available?(counts.get(String(song.firebaseId||song.id))||0):null;}
+  return {init,prepare,cell,value,isCountMode:()=>opts.mode==="count",sessionEntries,bounds,count};
 });
