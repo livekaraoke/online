@@ -116,9 +116,9 @@
     label.textContent = "v" + (/^\d\.\d\.\d{2}$/.test(value) ? value : "3.1.55");
   }
 
-  async function loadSidebar() {
-    const target = $("sidebarContainer");
-    if (!target) return;
+  let sidebarLoading=null;
+  async function loadSidebar(){const target=$("sidebarContainer");if(!target||target.dataset.sidebarMounted==="true")return;if(sidebarLoading)return sidebarLoading;sidebarLoading=mountSidebar(target).finally(()=>{sidebarLoading=null;});return sidebarLoading;}
+  async function mountSidebar(target) {
 
     try {
       const response = await fetch(sidebarIncludeUrl, { cache: "no-store" });
@@ -152,7 +152,10 @@
       void loadTypeColours(target);
       highlightCurrentPage();
       revealActiveSidebarDisclosure(target);
+      if(!window.LS26SidebarAddon){await new Promise(resolve=>{const el=document.createElement('script');el.src=new URL('js/live-karaoke-sidebar-addon.js?v=20261203-public-links-v1',sidebarAdminBase).href;el.onload=el.onerror=resolve;document.head.append(el);});}
+      window.LS26SidebarAddon?.rebuild?.();
       window.dispatchEvent(new CustomEvent('ls26:sidebar-ready'));
+      target.dataset.sidebarMounted='true';
       bindSidebarProfile();
 
       if (window.LK?.profile?.applyProfileToDashboard) {
@@ -174,7 +177,7 @@
   }
 
   function currentSidebarPage() {
-    return (location.pathname.split("/").pop() || "").toLowerCase();
+    const page=(location.pathname.replace(/\/+$/,"").split("/").pop()||"admin").toLowerCase();return page.endsWith(".html")?page:page+".html";
   }
 
   function isDbLogsPage() {
@@ -183,7 +186,7 @@
 
   function isLowReadSidebarPage() {
     const page = currentSidebarPage();
-    return page === "db-logs.html" || page === "analytics-reports.html" || page === "prompter-remote.html";
+    return page === "db-logs.html" || page === "analytics-reports.html" || page === "prompter-remote.html" || page === "database-manager.html";
   }
 
   function bindSidebarProfile() {
@@ -196,7 +199,7 @@
 
       // On DB Logs use only Firebase Auth profile fields so the monitoring
       // page itself does not perform a userProfiles Firestore read/listen.
-      if (isDbLogsPage()) {
+      if (isDbLogsPage() || currentSidebarPage() === "database-manager.html") {
         const nameEl = $("adminUserName");
         const roleEl = $("adminUserRole");
         const img = $("sidebarProfileImg");
@@ -555,6 +558,15 @@
     listenSidebarEnquiries
   };
 
+  const standalonePages=new Set(["db-logs.html","database-manager.html","live-karaoke-website-settings.html","roxanna-website-settings.html"]);
+  function mountStandaloneSidebar(){
+    if(!standalonePages.has(currentSidebarPage())||!$("sidebarContainer"))return;
+    if(typeof window.adminLogout!=="function")window.adminLogout=async()=>{await window.LK?.auth?.signOut();location.href=adminUrl("admin.html");};
+    const auth=window.LK?.auth;
+    if(currentSidebarPage()==="database-manager.html"){void loadSidebar();return;}
+    if(auth)auth.onAuthStateChanged(user=>{if(user)void loadSidebar();});
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mountStandaloneSidebar,{once:true});else mountStandaloneSidebar();
   window.scrollToAdminSection = scrollToAdminSection;
   window.toggleMembersPanel = toggleMembersPanel;
 })();
