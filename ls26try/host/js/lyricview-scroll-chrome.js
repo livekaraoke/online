@@ -74,7 +74,7 @@
       if(y<=2){returning=false;upward=false;setCompact(false);}
       anchor=lastY=y;schedule();return;
     }
-    if(y<=2){upward=false;setCompact(false);anchor=lastY=y;schedule();return;}
+    if(y<=2){upward=false;if(lastY>2||!win.LS26Performance?.isScrolling?.())setCompact(false);anchor=lastY=y;schedule();return;}
     if(win.performance.now()<layoutUntil){anchor=lastY=y;schedule();return;}
     const d=direction(y,anchor);
     if(d){
