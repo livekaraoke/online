@@ -81,9 +81,70 @@
   const FLOATING_ARROWS_KEY='ls26:showPrompterFloatingArrows';
   let floatingArrows=null,arrowsToggle=null,arrowsVisible=true;
   try{arrowsVisible=localStorage.getItem(FLOATING_ARROWS_KEY)!=='false';}catch(_){}
+  // Each floating arrow has its own drag handle and device-local position.
+  const ARROW_POSITIONS_KEY='ls26:prompterArrowPositions:v1';
+  let arrowPositions={};
+  try{const saved=JSON.parse(localStorage.getItem(ARROW_POSITIONS_KEY)||'{}');if(saved&&typeof saved==='object')arrowPositions=saved;}catch(_){}
+  const arrowWidgets=new Map();
+  function placeArrow(widget,x,bottom){
+    const rect=widget.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const left=Math.max(6,Math.min(x,Math.max(6,window.innerWidth-rect.width-6)));
+    const offset=Math.max(6,Math.min(bottom,Math.max(6,window.innerHeight-rect.height-6)));
+    Object.assign(widget.style,{left:left+'px',right:'auto',top:'auto',bottom:offset+'px',transform:'none'});
+  }
+  function restoreArrowPositions(){
+    if(!floatingArrows||floatingArrows.hidden)return;
+    for(const [direction,widget] of arrowWidgets){
+      const p=arrowPositions[direction];
+      if(Number.isFinite(p?.x)&&Number.isFinite(p?.bottom))placeArrow(widget,p.x,p.bottom);
+    }
+  }
+  function saveArrowPosition(direction,widget){
+    const r=widget.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    arrowPositions[direction]={x:r.left,bottom:window.innerHeight-r.bottom};
+    try{localStorage.setItem(ARROW_POSITIONS_KEY,JSON.stringify(arrowPositions));}catch(_){}
+  }
+  function wrapFloatingArrow(button){
+    const direction=button.dataset.remote;
+    const widget=document.createElement('div');widget.className='ls26-prompter-arrow-widget';widget.dataset.arrowDirection=direction;
+    const handle=document.createElement('button');handle.type='button';handle.className='ls26-prompter-arrow-grip';
+    handle.setAttribute('aria-label','Move Prompter '+direction+' arrow');handle.title='Hold and drag to reposition';
+    handle.innerHTML='<span aria-hidden="true"></span>';
+    widget.append(button,handle);arrowWidgets.set(direction,widget);floatingArrows.append(widget);
+    let moving=null;
+    handle.addEventListener('pointerdown',event=>{
+      if(event.button!==0||moving)return;
+      const r=widget.getBoundingClientRect();
+      moving={id:event.pointerId,x:event.clientX,y:event.clientY,left:r.left,bottom:window.innerHeight-r.bottom,moved:false};
+      handle.setPointerCapture(event.pointerId);event.preventDefault();event.stopPropagation();
+    });
+    handle.addEventListener('pointermove',event=>{
+      if(moving?.id!==event.pointerId)return;
+      const dx=event.clientX-moving.x,dy=event.clientY-moving.y;
+      if(!moving.moved&&Math.hypot(dx,dy)<4)return;
+      moving.moved=true;widget.classList.add('is-arrow-dragging');
+      placeArrow(widget,moving.left+dx,moving.bottom-dy);event.preventDefault();
+    });
+    const finish=event=>{
+      if(moving?.id!==event.pointerId)return;
+      const moved=moving.moved;moving=null;widget.classList.remove('is-arrow-dragging');
+      if(moved)saveArrowPosition(direction,widget);
+      if(handle.hasPointerCapture(event.pointerId))handle.releasePointerCapture(event.pointerId);
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,finish);
+    handle.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});
+    handle.addEventListener('keydown',event=>{
+      const delta={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[event.key];
+      if(!delta)return;event.preventDefault();event.stopPropagation();
+      const r=widget.getBoundingClientRect();placeArrow(widget,r.left+delta[0],window.innerHeight-r.bottom+delta[1]);saveArrowPosition(direction,widget);
+    });
+  }
   const syncFloatingArrows=()=>{
     if(floatingArrows)floatingArrows.hidden=panel.hidden||!arrowsVisible;
     if(arrowsToggle)arrowsToggle.checked=arrowsVisible;
+    if(floatingArrows&&!floatingArrows.hidden)restoreArrowPositions();
   };
   const setFloatingArrows=visible=>{
     arrowsVisible=Boolean(visible);
@@ -105,8 +166,9 @@
     floatingArrows.setAttribute('role','group');
     floatingArrows.setAttribute('aria-label','Singer Prompter scroll controls');
     floatingArrows.hidden=true;
-    panel.querySelectorAll('.ls26-prompter-remote-arrow').forEach(button=>floatingArrows.append(button));
+    panel.querySelectorAll('.ls26-prompter-remote-arrow').forEach(wrapFloatingArrow);
     document.body.append(floatingArrows);
+    window.addEventListener('resize',restoreArrowPositions);
     floatingArrows.addEventListener('click',event=>{
       const action=event.target.closest('button[data-remote]')?.dataset.remote;
       if(action==='up'||action==='down')send(action);
