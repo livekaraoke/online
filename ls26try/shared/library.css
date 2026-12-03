@@ -423,3 +423,19 @@ body.library-page{height:100dvh;overflow:hidden;display:flex;flex-direction:colu
 @media(min-width:851px){
  .library-page .library-heading:has(.library-heading-copy){--search-expanded:calc(54.6667% - 28px)}
 }
+
+/* Clickable headers retain the existing column grid and alignment. */
+.library-page .song-table-head .library-header-control{
+ display:flex;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;width:100%;min-width:0;height:100%;min-height:26px;
+ padding:0 1px;border:0;background:transparent;color:inherit;font:inherit;line-height:1.1;cursor:pointer;white-space:nowrap;
+}
+.library-page .song-table-head>span:nth-child(2)>.library-header-control{justify-content:flex-start}
+.library-page .song-table-head .library-header-control[data-indicator]:not([data-indicator=""]):after{content:attr(data-indicator);font-size:.85em;color:#43d8f6;flex:none}
+.library-page .song-table-head .library-header-control:hover:not(:disabled),.library-page .song-table-head .library-header-control:focus-visible{color:#67dff5;background:#0b3446;border-radius:4px}
+.library-page .song-table-head .library-header-control:disabled{cursor:default;opacity:1}
+body.library-page.library-extra-actions-hidden .row-actions :is(.row-edit-btn,.row-setlist-btn){display:none!important}
+body.library-page.library-extra-actions-hidden.library-view-configured{--lib-actions:99px}
+@media(min-width:521px) and (max-width:760px){body.library-page.library-extra-actions-hidden.library-view-configured{--lib-actions:91px}}
+@media(max-width:520px){body.library-page.library-extra-actions-hidden.library-view-configured{--lib-actions:44px}}
+@media(min-width:761px){body.library-page.library-extra-actions-hidden:not(.library-view-configured) :is(.song-table-head,.song-table-row){grid-template-columns:36px minmax(70px,1fr) 42px 42px 48px 43px 34px 99px!important}}
+@media(min-width:521px) and (max-width:760px){body.library-page.library-extra-actions-hidden:not(.library-view-configured) :is(.song-table-head,.song-table-row){grid-template-columns:28px minmax(60px,1fr) 32px 32px 39px 34px 28px 91px!important}}
