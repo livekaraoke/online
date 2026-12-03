@@ -33,7 +33,7 @@
     const hide=document.createElement('button');hide.type='button';hide.className='ls26-hide-karaoke';hide.textContent='×';hide.setAttribute('aria-label','Hide karaoke tools');karaoke.querySelector('.performance-quick-karaoke').append(hide);
     function showKaraoke(show){karaoke.hidden=!show;$('ls26ShowKaraoke').checked=show;try{localStorage.setItem('ls26:showKaraokeTools',String(show));}catch(_){}window.dispatchEvent(new CustomEvent('ls26:karaoke-tools-visibility',{detail:{visible:show}}));}
     let show=true;try{show=localStorage.getItem('ls26:showKaraokeTools')!=='false';}catch(_){}showKaraoke(show);
-    hide.onclick=()=>showKaraoke(false);$('ls26ShowKaraoke').onchange=e=>showKaraoke(e.target.checked);
+    hide.onclick=()=>{showKaraoke(false);setRemoteVisibility(false);};$('ls26ShowKaraoke').onchange=e=>{const visible=e.target.checked;showKaraoke(visible);setRemoteVisibility(visible);};
 
     // Separate local preference: closing the floating remote does not hide
     // the Karaoke Tools strip and never sends an autoscroll command.
@@ -45,14 +45,13 @@
       try{localStorage.setItem(remoteVisibilityKey,String(on));}catch(_){}
       window.dispatchEvent(new CustomEvent('ls26:prompter-remote-visibility',{detail:{visible:on}}));
     }
-    // Initially respect older setups that have karaoke tools hidden; after
-    // the first change, the two visibility controls remain independent.
+    // The master Karaoke Tools toggle controls both; the remote can still be closed independently.
     let showRemote=show;
     try{
       const preference=localStorage.getItem(remoteVisibilityKey);
       if(preference!==null)showRemote=preference!=='false';
     }catch(_){}
-    setRemoteVisibility(showRemote);
+    setRemoteVisibility(show&&showRemote);
     if(remoteToggle)remoteToggle.onchange=e=>setRemoteVisibility(e.target.checked);
     const quickRemote=$('quickPrompterToggle');
     const syncQuickRemote=enabled=>{
