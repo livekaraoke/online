@@ -129,7 +129,7 @@
     ]});
 
     const websiteGroup=makeGroup({id:"live-karaoke-website",label:"Website",icon:"lsi-globe",open:websiteOpen,children:[
-      makeLink(base,{file:"https://livekaraoke.github.io/online/",label:"Open",icon:"lsi-globe",target:"_blank"}),
+      makeLink(base,{file:"https://livekaraoke.eu/",label:"Open",icon:"lsi-globe",target:"_blank"}),
       makeLink(base,{file:"live-karaoke-reviews.html",key:"live-karaoke-reviews",label:"Reviews",icon:"lsi-message"}),
       makeLink(base,{file:"live-karaoke-website-settings.html",key:"live-karaoke-website-settings",label:"Settings",icon:"lsi-settings"})
     ]});
@@ -158,10 +158,12 @@
     website?.remove();
 
     const websiteGroup=makeGroup({id:"billy-lee-website",label:"Website",icon:"lsi-globe",open:current==="billy-website-settings.html",children:[
-      makeLink(base,{file:"https://livekaraoke.github.io/online/billylee26/",label:"Open",icon:"lsi-globe",target:"_blank"}),
+      makeLink(base,{file:"https://billylee.eu/",label:"Open",icon:"lsi-globe",target:"_blank"}),
       makeLink(base,{file:"billy-website-settings.html",key:"billy-website-settings",label:"Settings",icon:"lsi-settings"})
     ]});
+    nav.querySelectorAll('a[href="https://billylee.eu/venue-epk/"]').forEach(node=>node.remove());
     nav.appendChild(websiteGroup);
+    nav.appendChild(makeLink(base,{file:"https://billylee.eu/venue-epk/",label:"EPK",icon:"lsi-globe",target:"_blank"}));
   }
 
   function buildRoxannaNav(base,current){
@@ -176,7 +178,9 @@
       makeLink(base,{file:"https://roxanna.eu/",label:"Open",icon:"lsi-globe",target:"_blank"}),
       makeLink(base,{file:"roxanna-website-settings.html",key:"roxanna-website-settings",label:"Settings",icon:"lsi-settings"})
     ]});
+    nav.querySelectorAll('a[href="https://roxanna.eu/venue-epk/"]').forEach(node=>node.remove());
     nav.appendChild(websiteGroup);
+    nav.appendChild(makeLink(base,{file:"https://roxanna.eu/venue-epk/",label:"EPK",icon:"lsi-globe",target:"_blank"}));
   }
 
   function initialiseBrandState(root,current){
