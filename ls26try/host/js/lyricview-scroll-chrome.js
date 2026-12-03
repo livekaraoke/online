@@ -34,7 +34,7 @@
     if(compact===value)return;
     compact=value;doc.body.classList.toggle(chromeClass,value);
     // Ignore layout/scroll-anchor adjustments from the changing header height.
-    layoutUntil=win.performance.now()+650;anchor=lastY=scrollY();
+    layoutUntil=win.performance.now()+120;anchor=lastY=scrollY();
     schedule();
   }
   function visibleRect(el){
@@ -74,7 +74,7 @@
       if(y<=2){returning=false;upward=false;setCompact(false);}
       anchor=lastY=y;schedule();return;
     }
-    if(y<=2){upward=false;if(lastY>2||!win.LS26Performance?.isScrolling?.())setCompact(false);anchor=lastY=y;schedule();return;}
+    if(y<=2){upward=false;setCompact(false);anchor=lastY=y;schedule();return;}
     if(win.performance.now()<layoutUntil){anchor=lastY=y;schedule();return;}
     const d=direction(y,anchor);
     if(d){
@@ -105,7 +105,7 @@
     win.addEventListener('resize',schedule,{passive:true});
     win.visualViewport?.addEventListener('resize',schedule,{passive:true});
     win.addEventListener('ls26:song-ready',()=>{ready=true;schedule();});
-    win.addEventListener('ls26:scroll-state',event=>{if(event.detail?.playing){upward=false;setCompact(true);schedule();}});
+    // Playback does not change strip size; only actual scroll direction does.
     win.addEventListener('ls26:completion-state',schedule);
     win.addEventListener('ls26:karaoke-tools-visibility',schedule);
     win.addEventListener('ls26:prompter-remote-visibility',schedule);
