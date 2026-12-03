@@ -67,3 +67,21 @@ html body.host-lyric-view-page #lyricBackToTop[hidden]{display:none!important}
  html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar{row-gap:2px!important;padding-block:2px!important}
  html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-quick-state-toggle svg{width:11px!important;height:11px!important;flex-basis:11px!important}
 }
+
+
+/* Gradual compaction/expansion, including controls and text. */
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar,
+html body.host-lyric-view-page #performanceQuickInfo,
+html body.host-lyric-view-page #performanceQuickInfo .performance-quick-karaoke{
+ transition:min-height .55s ease-in-out,padding .55s ease-in-out,gap .55s ease-in-out,margin .55s ease-in-out!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar :is(.host-song-heading,.host-song-heading strong,.host-song-heading span,.ls26-title-meta,.ls26-title-meta>div,.ls26-title-meta small,.ls26-title-meta strong,.ls26-title-meta .bpm-number,#quickEditSongBtn,#songInfoBtn,#songActionsBtn,.host-top-action-icon),
+html body.host-lyric-view-page #performanceQuickInfo :is(.performance-quick-label,.ls26-quick-stage-toggles,.performance-quick-slave,.ls26-quick-state-toggle,.ls26-quick-state-toggle svg,#quickSlaveLyricsSelect,#quickSendSlaveLyricsBtn,#quickSendToKaraokeBtn,#quickKaraokeMenuBtn,.ls26-hide-karaoke){
+ transition:height .55s ease-in-out,min-height .55s ease-in-out,max-height .55s ease-in-out,width .55s ease-in-out,min-width .55s ease-in-out,font-size .55s ease-in-out,line-height .55s ease-in-out,padding .55s ease-in-out,gap .55s ease-in-out,margin .55s ease-in-out!important;
+}
+@media(prefers-reduced-motion:reduce){
+ html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar,
+ html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar *,
+ html body.host-lyric-view-page #performanceQuickInfo,
+ html body.host-lyric-view-page #performanceQuickInfo *{transition-duration:0s!important}
+}
