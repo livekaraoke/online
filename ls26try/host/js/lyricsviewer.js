@@ -441,7 +441,7 @@
       );
     } else if (filters.sort.value === "artist") {
       list.sort((a, b) =>
-        a.artist.localeCompare(b.artist) ||
+        String(ArtistNames.display(a.artist)||"").localeCompare(String(ArtistNames.display(b.artist)||""),undefined,{sensitivity:"base"}) ||
         compareTitles(a, b)
       );
     } else if (filters.sort.value === "recent") {
@@ -527,7 +527,7 @@
     let lastGroup = null;
 
     visibleSongs.forEach((song, index) => {
-      const group = groupFor(filters.sort.value==="artist"?song.artist:song.title);
+      const group = groupFor(filters.sort.value==="artist"?ArtistNames.display(song.artist):song.title);
       groups.add(group);
 
       if (alphabeticOrder() && group !== lastGroup) {
@@ -588,6 +588,11 @@
         </span>
       `;
 
+      if(filters.sort.value==="artist"&&!note){
+        const cell=row.querySelector(".song-title-cell"),primary=cell.querySelector("strong"),secondary=cell.querySelector("small");
+        const songName=primary.innerHTML;primary.textContent=ArtistNames.display(song.artist)||"Unknown artist";
+        secondary.innerHTML=songName+(song.year?" · "+LyricsCommon.escapeHTML(song.year):"");
+      }
       const names=memberships.get(String(song.firebaseId))||[];
       if(names.length){
         row.classList.add("has-library-setlists");
