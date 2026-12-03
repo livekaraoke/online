@@ -302,21 +302,27 @@
   const headerSortModes={
     plays:["playsAsc","playsDesc"],key:["keyAsc","keyDesc"],
     userBpm:["bpm","userBpmDesc"],originalBpm:["originalBpmAsc","originalBpmDesc"],
-    capo:["capoAsc","capoDesc"]
+    capo:["capoAsc","capoDesc"],decade:["decadeAsc","decadeDesc"],energy:["energyAsc","energyDesc"],genre:["genreAsc","genreDesc"]
   };
   const numericSortModes={
     playsAsc:["plays",1],playsDesc:["plays",-1],
     keyAsc:["key",1],keyDesc:["key",-1],
     bpm:["userBpm",1],userBpmDesc:["userBpm",-1],
     originalBpmAsc:["originalBpm",1],originalBpmDesc:["originalBpm",-1],
-    capoAsc:["capo",1],capoDesc:["capo",-1]
+    capoAsc:["capo",1],capoDesc:["capo",-1],decadeAsc:["decade",1],decadeDesc:["decade",-1],energyAsc:["energy",1],energyDesc:["energy",-1],genreAsc:["genre",1],genreDesc:["genre",-1]
   };
   const actionVisibilityKey="ls26:libraryExtraActionsVisible";
   let extraActions=true;
   try{extraActions=localStorage.getItem(actionVisibilityKey)!=="false";}catch(_){}
+  function songDecade(song){const n=Number(song.year);return Number.isFinite(n)&&n>=1900&&n<=2100?Math.floor(n/10)*10+"s":"";}
+  function energyValue(song){const n=window.LS26Intelligence?.energy?.(song);return n||({low:1,chill:1,medium:2,high:3,"medium energy":2,"high energy":3}[String(song.energy||"").toLowerCase().trim()])||([1,2,3].includes(Number(song.energy))?Number(song.energy):null);}
+  function energyLabel(song){return ["—","Low","Medium","High"][energyValue(song)||0];}
   function sortValue(song,field){
     if(personalNote(song))return null;
     if(field==="plays")return window.LS26PlayCount?.value(song)??null;
+    if(field==="decade")return parseInt(songDecade(song),10)||null;
+    if(field==="energy")return energyValue(song);
+    if(field==="genre")return genres(song).join(", ")||null;
     const raw=song[field];
     if(field==="key"){const key=String(raw??"").trim();return key&&!/^[-—–?]+$|^(unknown|n\/a|none)$/i.test(key)?key:null;}
     if(field==="capo"&&(raw==null||String(raw).trim()===""||/^[-—–]+$/.test(String(raw))))return 0;
@@ -520,7 +526,7 @@
       const name=String(list.name||"").trim();if(!name)continue;
       for(const id of new Set(list.songIds||[])){
         const key=String(id);if(!memberships.has(key))memberships.set(key,[]);
-        memberships.get(key).push(name);
+        memberships.get(key).push({id:String(list.id),name});
       }
     }
     const groups = new Set();
@@ -564,17 +570,21 @@
           <small>${LyricsCommon.escapeHTML(ArtistNames.display(song.artist))}${song.year ? " · "+LyricsCommon.escapeHTML(song.year) : ""}${note ? ` <span class="personal-note-badge" title="${LyricsCommon.escapeHTML(note.label)}">Note · ${LyricsCommon.escapeHTML(note.label)}</span>` : ""}</small>
         </button>
 
-        <span class="library-placeholder-cell">${(window.LS26PlayCount?.cell(song,(window.LS26BestNext?.recencyDot?.(song)||"—"))||(window.LS26BestNext?.recencyDot?.(song)||"—"))}</span>
-        <strong class="key-cell">
+        <span class="library-placeholder-cell" data-library-column="recency">${note?"—":(window.LS26BestNext?.recencyDot?.(song)||"—")}</span>
+        <span class="library-play-cell" data-library-column="plays">${note?"—":(window.LS26PlayCount?.cell(song,"—")||"—")}</span>
+        <strong class="key-cell" data-library-column="key">
           ${LyricsCommon.escapeHTML(song.key || "—")}
         </strong>
 
-        <span class="bpm-cell ${String(song.userBpm ?? "").trim() ? "has-user-bpm" : ""}">
+        <span data-library-column="userBpm" class="bpm-cell ${String(song.userBpm ?? "").trim() ? "has-user-bpm" : ""}">
           ${LyricsCommon.escapeHTML(song.userBpm || "—")}
         </span>
 
-        <span class="original-bpm-cell">${LyricsCommon.escapeHTML(song.originalBpm || "—")}</span>
-        <span class="capo-cell ${Number(song.capo) >= 1 ? "has-capo" : ""}">${LyricsCommon.escapeHTML(Number(song.capo) ? song.capo : "-")}</span>
+        <span class="original-bpm-cell" data-library-column="originalBpm">${LyricsCommon.escapeHTML(song.originalBpm || "—")}</span>
+        <span data-library-column="capo" class="capo-cell ${Number(song.capo) >= 1 ? "has-capo" : ""}">${LyricsCommon.escapeHTML(Number(song.capo) ? song.capo : "-")}</span>
+        <span class="library-decade-cell library-extra-meta" data-library-column="decade">${note?"—":(songDecade(song)||"—")}</span>
+        <span class="library-energy-cell library-extra-meta" data-library-column="energy">${note?"—":energyLabel(song)}</span>
+        <span class="library-genre-cell library-extra-meta" data-library-column="genre" title="${LyricsCommon.escapeHTML(genres(song).join(", "))}">${note?"—":LyricsCommon.escapeHTML(genres(song).join(", ")||"—")}</span>
         <span class="row-actions">
           <button
             class="row-play-btn"
@@ -594,11 +604,13 @@
         secondary.innerHTML=songName+(song.year?" · "+LyricsCommon.escapeHTML(song.year):"");
       }
       const names=memberships.get(String(song.firebaseId))||[];
-      if(names.length){
+      if(names.length&&window.LS26LibraryColumns?.visible("setlists")!==false){
         row.classList.add("has-library-setlists");
         const tags=document.createElement("div");tags.className="library-song-setlists";tags.setAttribute("aria-label","Setlists");
-        for(const name of names.sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))){
-          const tag=document.createElement("span");tag.className="library-song-setlist-tag";tag.textContent=name;tag.title=name;tags.appendChild(tag);
+        for(const list of names.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}))){
+          const tag=document.createElement("button");tag.type="button";tag.className="library-song-setlist-tag";tag.textContent=list.name;tag.title="Show songs in "+list.name;tag.dataset.filterSetlist=list.id;tag.setAttribute("aria-label",tag.title);
+          if(filters.setlist.value===list.id)tag.classList.add("is-active");
+          tags.appendChild(tag);
         }
         row.appendChild(tags);
       }
@@ -1138,6 +1150,7 @@
   $("songRows").addEventListener('scroll',saveViewState,{passive:true});
 
   document.addEventListener("click", event => {
+    const tag=event.target.closest("[data-filter-setlist]");if(tag){event.preventDefault();const id=tag.dataset.filterSetlist;if(setlists.some(list=>String(list.id)===id)){clearLibraryFilters(id);$("songRows").scrollTop=0;saveViewState();}return;}
     const edit=event.target.closest('[data-edit]');if(edit){location.href=LS26.url('host/lyricscreator.html?firebaseId='+encodeURIComponent(edit.dataset.edit)+($('missingDataFilter')?.value?'&missing='+encodeURIComponent($('missingDataFilter').value):''));return;}
     const queue=event.target.closest('[data-queue]');if(queue){queueSong(queue.dataset.queue,queue);return;}
     const addSetlist=event.target.closest('[data-add-setlist]');if(addSetlist){openSetlistPicker(addSetlist.dataset.addSetlist,addSetlist);return;}
@@ -1213,7 +1226,7 @@
     const rows=$("songRows"),top=rows.scrollTop;
     render();rows.scrollTop=top;saveViewState();
   });
-  $("clearFiltersBtn").onclick = () => {
+  function clearLibraryFilters(setlistId="") {
     if($('rotationFilter'))$('rotationFilter').value='all';
     window.LS26BestNext?.filter('all');
     filters.search.value = "";
@@ -1221,7 +1234,7 @@
     filters.key.value = "";
     filters.visibility.value = "";
     filters.content.value = "";
-    filters.setlist.value = "";
+    filters.setlist.value = setlistId;
     filters.sort.value = "title";
     noteCategory = "";
     saveNotesState(); // Clear category/search without revealing hidden notes.
@@ -1230,7 +1243,8 @@
     window.dispatchEvent(new Event('ls26:working-setlist'));
     render();
     saveViewState();
-  };
+  }
+  $("clearFiltersBtn").onclick=()=>clearLibraryFilters();
 
   $("refreshBtn").onclick = ()=>{LS26Data.invalidate("lyrics");LS26Data.invalidate("lyricsSetlists");loadData();};
   $("exportBtn").onclick = openExportDialog;
@@ -1267,6 +1281,7 @@
   // Restore the exact library context the user left:
   // sidebar visibility, filters, setlist, sort, sticky favourites and scroll.
   applyImmediateRestoredState();
+  window.LS26LibraryColumns?.init(()=>{if(songs.length){const rows=$("songRows"),top=rows.scrollTop;render();rows.scrollTop=top;}else paintHeaderControls();requestAnimationFrame(syncSongTableHeaderAlignment);});
   initHeaderControls();
   syncSidebarButton();
 
