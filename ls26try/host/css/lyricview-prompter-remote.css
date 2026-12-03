@@ -168,3 +168,36 @@
  #ls26PrompterFloatingArrows [data-remote="up"]{top:31%}
  #ls26PrompterFloatingArrows [data-remote="down"]{top:49%}
 }
+
+/* Floating Prompter arrows: separate drag grip from the command button. */
+#ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget{
+ position:absolute;right:clamp(12px,3.3vw,32px);transform:translateY(-50%);
+ width:clamp(64px,18vw,148px);height:clamp(48px,10dvh,100px);
+ pointer-events:none;box-sizing:border-box;
+}
+#ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget[data-arrow-direction="up"]{top:33%}
+#ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget[data-arrow-direction="down"]{top:47%}
+#ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget>.ls26-prompter-remote-arrow{
+ position:absolute!important;inset:0!important;transform:none!important;
+ width:100%!important;height:100%!important;box-sizing:border-box;
+ padding-left:clamp(18px,3vw,28px)!important;
+}
+#ls26PrompterFloatingArrows .ls26-prompter-arrow-grip{
+ position:absolute;left:0;top:0;bottom:0;width:clamp(22px,3vw,30px);
+ display:grid;place-items:center;box-sizing:border-box;margin:0;padding:0;
+ border:0;border-right:1px solid rgba(86,231,154,.35);border-radius:14px 0 0 14px;
+ background:rgba(20,114,80,.26);color:rgba(135,249,183,.85);
+ pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+}
+#ls26PrompterFloatingArrows .ls26-prompter-arrow-grip>span{
+ width:10px;height:20px;pointer-events:none;
+ background-image:radial-gradient(circle,currentColor 1.15px,transparent 1.55px);
+ background-size:5px 5px;
+}
+#ls26PrompterFloatingArrows .ls26-prompter-arrow-grip:focus-visible{outline:2px solid #73f4ae;outline-offset:1px}
+#ls26PrompterFloatingArrows .is-arrow-dragging .ls26-prompter-arrow-grip{cursor:grabbing;background:rgba(28,154,96,.55)}
+#ls26PrompterFloatingArrows .is-arrow-dragging>.ls26-prompter-remote-arrow{border-color:#68eaa6}
+@media(max-height:500px){
+ #ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget[data-arrow-direction="up"]{top:31%}
+ #ls26PrompterFloatingArrows>.ls26-prompter-arrow-widget[data-arrow-direction="down"]{top:49%}
+}
