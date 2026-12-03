@@ -10,7 +10,14 @@
   let currentSession = null;
   let lastLive=false;
   const demoView=()=>window.LK?.sessionTools?.getDemoView?.();
-  function paintLive(){const demo=demoView();setText('tsLiveLabel',demo?'ONLINE':lastLive?'LIVE NOW!':'Offline');const dot=$('tsLiveDot');if(dot)dot.className='dot '+(demo||lastLive?'green':'blue');}
+  function paintLive(){
+    const demo=demoView(),session=currentSession,clock=session&&window.LS26Intelligence?.sessionClock?.(session);
+    const started=clock?.start||session?.actualStartedAt||(session?.timingVersion===2?null:session?.startedAt),onBreak=clock?.breakOpen??session?.breakOpen;
+    const ended=!demo&&(window.LK?.sessionTools?.getArchivedSession?.()||clock?.state==='ended');
+    const label=demo?'ONLINE':ended?'ENDED':onBreak?(session?.practice?'BREAK':'ON BREAK'):session?.practice?'REH.':started?'LIVE':session||lastLive?'PREPARED':'OFFLINE';
+    const colour=demo?'green':ended?'blue':onBreak?'yellow':session?.practice||started?'green':session||lastLive?'yellow':'blue';
+    setText('tsLiveLabel',label);const dot=$('tsLiveDot'),cls='dot '+colour;if(dot&&dot.className!==cls)dot.className=cls;
+  }
   let requestsEnabled = null;
   let currentRequests = [];
   let notifications = [];
@@ -978,6 +985,7 @@
    ************************************************************/
   
   function renderSession() {
+    paintLive();
     if(demoView()){renderSessionNotes();return;}
     if (!currentSession) {
       setText("tsSessionLabel", "No active session");
@@ -1039,8 +1047,8 @@
   function setText(id, value) {
     const element = $(id);
 
-    if (element) {
-      element.innerText = value;
+    if (element && element.textContent !== String(value)) {
+      element.textContent = String(value);
     }
   }
 
@@ -1109,6 +1117,7 @@
 
   window.LK.topStatus = {
     getRequestsEnabled: () => requestsEnabled,
+    paintLive,
     loadTopStatusBar,
     toggle,
     toggleBreak,
