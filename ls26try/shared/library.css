@@ -439,3 +439,15 @@ body.library-page.library-extra-actions-hidden.library-view-configured{--lib-act
 @media(max-width:520px){body.library-page.library-extra-actions-hidden.library-view-configured{--lib-actions:44px}}
 @media(min-width:761px){body.library-page.library-extra-actions-hidden:not(.library-view-configured) :is(.song-table-head,.song-table-row){grid-template-columns:36px minmax(70px,1fr) 42px 42px 48px 43px 34px 99px!important}}
 @media(min-width:521px) and (max-width:760px){body.library-page.library-extra-actions-hidden:not(.library-view-configured) :is(.song-table-head,.song-table-row){grid-template-columns:28px minmax(60px,1fr) 32px 32px 39px 34px 28px 91px!important}}
+
+/* Setlist membership sits underneath the five metadata cells, not the title. */
+body.library-page .song-table-row.has-library-setlists{grid-template-rows:minmax(24px,1fr) auto;row-gap:3px;align-items:center}
+body.library-page .song-table-row.has-library-setlists>.star-btn{grid-column:1;grid-row:1/3}
+body.library-page .song-table-row.has-library-setlists>.song-title-cell{grid-column:2;grid-row:1/3}
+body.library-page .song-table-row.has-library-setlists>:is(.library-placeholder-cell,.key-cell,.bpm-cell,.original-bpm-cell,.capo-cell){grid-row:1}
+body.library-page .song-table-row.has-library-setlists>.row-actions{grid-column:-2/-1;grid-row:1/3}
+body.library-page .song-table-row.has-library-setlists>.library-song-setlists{grid-column:3/-2;grid-row:2;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 4px;min-width:0;padding:0 1px 3px}
+.library-page .library-song-setlist-tag{box-sizing:border-box;max-width:100%;padding:2px 5px;border:1px solid #2d6171;border-radius:4px;background:#0b3040;color:#bce6f0;font-size:10px;font-weight:650;line-height:1.15;overflow-wrap:anywhere;text-align:center}
+body.library-page.library-hide-column-3.library-hide-column-4.library-hide-column-5.library-hide-column-6.library-hide-column-7 .song-table-row.has-library-setlists>.song-title-cell{grid-row:1}
+body.library-page.library-hide-column-3.library-hide-column-4.library-hide-column-5.library-hide-column-6.library-hide-column-7 .song-table-row.has-library-setlists>.library-song-setlists{grid-column:2/-2;justify-content:flex-start}
+@media(max-width:520px){.library-page .library-song-setlist-tag{font-size:9px;padding:2px 3px}}
