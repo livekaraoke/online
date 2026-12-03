@@ -1,0 +1,69 @@
+/* LyricView only: compact song and karaoke strips while moving forward. */
+html:has(body.host-lyric-view-page){overscroll-behavior-y:none}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar{
+ --ls26-song-strip-pad:2px!important;
+ --ls26-song-strip-inner:calc(max(34px,var(--ls26-lyric-song-strip-height,72px) / 2) - 6px)!important;
+ min-height:max(36px,calc(var(--ls26-lyric-song-strip-height,72px) / 2))!important;
+ height:auto!important;max-height:none!important;
+ padding:2px 8px!important;gap:3px 7px!important;align-items:center!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .host-song-heading{
+ min-height:0!important;padding:0!important;min-width:0!important;gap:1px!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .host-song-heading strong{
+ font-size:clamp(12px,1.8vw,16px)!important;line-height:1.08!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .host-song-heading span{
+ font-size:10px!important;line-height:1.05!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta{
+ gap:0!important;align-items:center!important;margin-block:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta>div{
+ padding-block:0!important;min-height:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta small{
+ font-size:8px!important;line-height:1!important;margin:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta :is(strong,.bpm-number){
+ font-size:clamp(13px,1.9vw,18px)!important;line-height:1.05!important;margin:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar :is(#quickEditSongBtn,#songInfoBtn,#songActionsBtn){
+ height:29px!important;min-height:29px!important;max-height:29px!important;padding:0 6px!important;font-size:10px!important;line-height:1!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songActionsBtn{width:29px!important;min-width:29px!important;padding:0!important}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .host-top-action-icon{width:13px!important;height:13px!important}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo{
+ margin-bottom:5px!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .performance-quick-karaoke{
+ padding:2px 6px!important;gap:3px 5px!important;min-height:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .performance-quick-label{
+ font-size:8px!important;line-height:1.05!important;letter-spacing:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo :is(.ls26-quick-stage-toggles,.performance-quick-slave){gap:3px!important;align-items:center!important}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo :is(.ls26-quick-state-toggle,#quickSlaveLyricsSelect,#quickSendSlaveLyricsBtn,#quickSendToKaraokeBtn,#quickKaraokeMenuBtn,.ls26-hide-karaoke){
+ height:27px!important;min-height:27px!important;max-height:27px!important;padding-block:0!important;font-size:9px!important;line-height:1.05!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-quick-state-toggle{flex-direction:row!important;gap:3px!important;padding-inline:3px!important}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-quick-state-toggle svg{width:12px!important;height:12px!important;flex:0 0 12px!important}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-hide-karaoke{font-size:19px!important}
+/* Keep enough physical document clearance for the centre-of-screen boundary. */
+html body.host-lyric-view-page #hostLyricsStage:has(#endCompletionPanel[hidden])::after{
+ content:"";display:block;height:50dvh!important;pointer-events:none;
+}
+html body.host-lyric-view-page #lyricBackToTop{
+ position:fixed;left:50%;bottom:calc(var(--ls26-footer-height,64px) + 85px);transform:translateX(-50%);
+ z-index:2147482000;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;
+ box-sizing:border-box;padding:0;border:1px solid #309dbb;border-radius:50%;
+ background:#082c3e;color:#b9f1ff;box-shadow:0 3px 12px #0006;cursor:pointer;touch-action:manipulation;
+}
+html body.host-lyric-view-page #lyricBackToTop[hidden]{display:none!important}
+#lyricBackToTop svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#lyricBackToTop:focus-visible{outline:2px solid #9deaff;outline-offset:3px}
+#lyricBackToTop:active{background:#124d63}
+@media(max-width:650px){
+ html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar{row-gap:2px!important;padding-block:2px!important}
+ html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-quick-state-toggle svg{width:11px!important;height:11px!important;flex-basis:11px!important}
+}
