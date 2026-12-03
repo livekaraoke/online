@@ -59,6 +59,7 @@
   try{const saved=JSON.parse(root.localStorage.getItem(storageKey)||"{}");opts={...opts,...saved};}catch(_){}
   if(!["rotation","count"].includes(opts.mode))opts.mode="rotation";
   if(!["all","today","7","30","90","365","month","year","custom"].includes(opts.period))opts.period="all";
+  const enabled=()=>root.LS26LibraryColumns?root.LS26LibraryColumns.visible("plays"):opts.mode==="count";
   const active=()=>root.LK?.sessionTools?.getSessionId?.()||"";
   const uid=()=>root.firebase?.auth?.().currentUser?.uid||"";
   const key=()=>uid()?root.firebase.app().options.projectId+":"+uid()+":"+active():"";
@@ -70,7 +71,7 @@
     if($("playCountRefresh"))$("playCountRefresh").disabled=!!pending||!uid();
   }
   async function load(force=false){
-    if(opts.mode!=="count")return;
+    if(!enabled())return;
     const k=key();if(!k){paintStatus();return;}
     if(pending?.key===k)return pending.promise;
     if(!force&&attemptKey===k)return;
@@ -98,24 +99,21 @@
   }
   function save(){try{root.localStorage.setItem(storageKey,JSON.stringify(opts));}catch(_){}}
   function sync(){
-    const mode=$("playCountMode"),period=$("playCountPeriod"),dates=$("playCountDates"),options=$("playCountOptions");
-    if(mode)mode.value=opts.mode;if(period)period.value=opts.period;if(dates)dates.hidden=opts.period!=="custom";if(options)options.hidden=opts.mode!=="count";
-    const head=root.document.querySelector(".library-placeholder-heading");
-    if(head){if(!head.dataset.rotationTitle){head.dataset.rotationTitle=head.title||"Venue rotation";head.dataset.rotationLabel=head.getAttribute("aria-label")||"Venue rotation";}const label=head.querySelector("[data-history-label]")||head;label.textContent=opts.mode==="count"?"PLAYS":"●";head.title=opts.mode==="count"?"Recorded plays in selected period":head.dataset.rotationTitle;head.setAttribute("aria-label",opts.mode==="count"?"Recorded play count":head.dataset.rotationLabel);}
-    root.document.body.classList.toggle("library-count-plays",opts.mode==="count");
+    const period=$("playCountPeriod"),dates=$("playCountDates"),options=$("playCountOptions"),section=$("playCountControls");
+    if(period)period.value=opts.period;if(dates)dates.hidden=opts.period!=="custom";if(options)options.hidden=!enabled();if(section)section.hidden=!enabled();
     paintStatus();
   }
   function init(refresh){
-    render=refresh;const mode=$("playCountMode");if(!mode)return;
+    render=refresh;if(!$("playCountPeriod"))return;
     $("playCountFrom").value=opts.from;$("playCountTo").value=opts.to;
-    const changed=()=>{opts.mode=mode.value;opts.period=$("playCountPeriod").value;opts.from=$("playCountFrom").value;opts.to=$("playCountTo").value;save();sync();if(opts.mode==="count"){const visible=$("refineShowRecency");if(visible&&!visible.checked){visible.checked=true;visible.dispatchEvent(new Event("change"));}void load();}render();};
-    for(const id of ["playCountMode","playCountPeriod","playCountFrom","playCountTo"])$(id).addEventListener("change",changed);
+    const changed=()=>{opts.period=$("playCountPeriod").value;opts.from=$("playCountFrom").value;opts.to=$("playCountTo").value;save();sync();if(enabled())void load();render();};
+    for(const id of ["playCountPeriod","playCountFrom","playCountTo"])$(id).addEventListener("change",changed);
     $("playCountRefresh").onclick=()=>{void load(true);render();};
-    if(!authHooked&&root.firebase?.auth){authHooked=true;root.firebase.auth().onAuthStateChanged(()=>{if(key()!==loadedKey){archive=null;error="";}sync();if(opts.mode==="count"){void load();render();}});}
-    sync();if(opts.mode==="count")void load();
+    if(!authHooked&&root.firebase?.auth){authHooked=true;root.firebase.auth().onAuthStateChanged(()=>{if(key()!==loadedKey){archive=null;error="";}sync();if(enabled()){void load();render();}});}
+    sync();if(enabled())void load();
   }
   function prepare(songs){
-    if(opts.mode!=="count")return;
+    if(!enabled())return;
     const k=key();if(k!==attemptKey)void load();
     const range=bounds(opts.period,opts.from,opts.to),valid=range[0]<range[1];
     available=!!archive&&loadedKey===k&&valid;partial=!!archive?.failures;
@@ -125,11 +123,11 @@
     counts=count(songs,archive.records.concat(current),range);
   }
   function cell(song,fallback){
-    if(opts.mode!=="count")return fallback;
+    if(!enabled())return fallback;
     if(!available)return '<span class="library-play-total" title="Recorded history not available">—</span>';
     const n=counts.get(String(song.firebaseId||song.id))||0;
     return '<span class="library-play-total'+(n?" has-plays":"")+'" title="'+(partial?"Partial count: ":"Recorded plays: ")+n+'">'+(partial?"≥":"")+n+'</span>';
   }
-  function value(song){return opts.mode==="count"&&available?(counts.get(String(song.firebaseId||song.id))||0):null;}
-  return {init,prepare,cell,value,isCountMode:()=>opts.mode==="count",sessionEntries,bounds,count};
+  function value(song){return enabled()&&available?(counts.get(String(song.firebaseId||song.id))||0):null;}
+  return {init,prepare,cell,value,isCountMode:enabled,syncVisibility:sync,sessionEntries,bounds,count};
 });
