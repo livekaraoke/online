@@ -34,6 +34,9 @@
 
   function applyProfileToDashboard() {
     const p = LK.state.currentUserProfile || {};
+    if(LK.sidebar?.applySidebarProfile&&LK.auth.currentUser){
+      LK.sidebar.applySidebarProfile(LK.auth.currentUser,p,Boolean(p.id||p.uid));
+    }else{
     const displayName = p.displayName || p.email || LK.auth.currentUser?.email || "Admin";
     const role = p.role || "Member";
 
@@ -52,6 +55,8 @@
         img.style.display = "none";
         fallback.style.display = "grid";
       }
+    }
+
     }
 
     const membersPanel = $("membersPanel");
