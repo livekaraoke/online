@@ -28,17 +28,17 @@
   --red:#a92c36;
 }
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:22px}
-.wrap{max-width:1100px;margin:auto}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:0}
+.database-manager-page .wrap{max-width:1100px;margin:auto;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
 h1,h2,h3{margin-top:0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-button,select,input{
+.database-manager-page .wrap :is(button,select,input){
   background:#222;color:#fff;border:1px solid #555;border-radius:7px;
   padding:10px 13px;font-weight:700
 }
-input{font-weight:400;min-width:220px}
+.database-manager-page .wrap input{font-weight:400;min-width:220px}
 button{cursor:pointer}
 button.primary{background:var(--green);border-color:var(--green2)}
 button.warn{background:#6a4a08;border-color:var(--amber)}
@@ -53,10 +53,10 @@ pre{background:#090909;border:1px solid #333;border-radius:8px;padding:12px;whit
 .notice{padding:12px;border-radius:8px;background:#2b2408;border:1px solid #5c4b0c;color:#ffe085}
 @media(max-width:760px){.grid2{grid-template-columns:1fr}.row>*{max-width:100%}}
 </style>
-<link rel="stylesheet" href="../shared/theme.css?v=20260929-nav-fit"><link rel="stylesheet" href="../shared/performance.css?v=20260925-live-click"><script src="../shared/data.js?v=20260910-stage4"></script></head>
+<link rel="stylesheet" href="../shared/theme.css?v=20260929-nav-fit"><link rel="stylesheet" href="../shared/performance.css?v=20260925-live-click"><script src="../shared/data.js?v=20260910-stage4"></script><link rel="stylesheet" href="css/admin.css?v=20260910-stage4"><link rel="stylesheet" href="css/sidebar.css?v=20260910-stage4"><link rel="stylesheet" href="css/sidebar-suite.css?v=20260929-admin-polish"><link rel="stylesheet" href="css/admin-navigation.css?v=20260929-admin-polish"><style>.database-manager-page{padding:0!important}.database-manager-page .wrap .grid2>*{min-width:0}.database-manager-page .wrap input{max-width:100%;min-width:0}.database-manager-page .wrap select{max-width:100%;min-width:0}.database-manager-page .wrap .row{flex-wrap:wrap}</style></head>
 
-<body>
-<div class="wrap">
+<body class="admin-body database-manager-page">
+<div class="admin-shell"><div id="sidebarContainer"></div><main class="admin-main"><div class="wrap">
 
 <h1>Database Manager</h1>
 
@@ -157,8 +157,8 @@ pre{background:#090909;border:1px solid #333;border-radius:8px;padding:12px;whit
   <pre id="log"></pre>
 </div>
 
-</div>
-
+</div></main></div>
+<script src="js/firebase.js?v=20261203-read-stage1"></script><script src="js/sidebar.js?v=20261203-sidebar-pages-v1"></script>
 <script>
 const current = document.getElementById("currentProject");
 const projectSelect = document.getElementById("projectSelect");
