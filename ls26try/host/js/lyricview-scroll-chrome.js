@@ -74,8 +74,14 @@
       if(y<=2){returning=false;upward=false;setCompact(false);}
       anchor=lastY=y;schedule();return;
     }
-    if(y<=2){upward=false;setCompact(false);anchor=lastY=y;schedule();return;}
+    // Lead-in owns the scroll position. Compact on genuine forward travel,
+    // but ignore reverse movement caused by sticky-header reflow until it ends.
+    if(win.LS26LyricLeadInActive?.()){
+      if(y>10&&y>anchor+10)setCompact(true);
+      upward=false;anchor=lastY=y;schedule();return;
+    }
     if(win.performance.now()<layoutUntil){anchor=lastY=y;schedule();return;}
+    if(y<=2){upward=false;setCompact(false);anchor=lastY=y;schedule();return;}
     const d=direction(y,anchor);
     if(d){
       upward=d<0;anchor=y;setCompact(d>0);
@@ -104,7 +110,7 @@
     win.addEventListener('scroll',handleScroll,{passive:true});
     win.addEventListener('resize',schedule,{passive:true});
     win.visualViewport?.addEventListener('resize',schedule,{passive:true});
-    win.addEventListener('ls26:song-ready',()=>{ready=true;schedule();});
+    win.addEventListener('ls26:song-ready',()=>{ready=true;anchor=lastY=scrollY();if(lastY<=2){upward=false;setCompact(false);}schedule();});
     // Playback does not change strip size; only actual scroll direction does.
     win.addEventListener('ls26:completion-state',schedule);
     win.addEventListener('ls26:karaoke-tools-visibility',schedule);
