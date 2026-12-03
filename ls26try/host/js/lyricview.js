@@ -2692,29 +2692,35 @@
   }
 
   // Device-local lead-in speed; no song or session data is changed.
+  // One forward-only animation. Sticky layout changes must never rewind it.
+  window.LS26LyricLeadInActive=()=>!!leadInMotion;
   function beginLeadIn() {
-    leadInMotion = null;
-    const first = sectionEls[0];
-    if (!first || leadInSeconds <= 0 || currentSectionIndex !== 0 || window.LS26TimedView?.enabled()) return;
-    if (first.getBoundingClientRect().top <= performanceActivationAnchor() + 2) return;
-    leadInMotion = {from:window.scrollY, started:performance.now(), duration:leadInSeconds * 1000};
+    leadInMotion=null;
+    const first=sectionEls[0];
+    if(!first||leadInSeconds<=0||currentSectionIndex!==0||window.LS26TimedView?.enabled())return;
+    if(first.getBoundingClientRect().top<=performanceActivationAnchor()+2)return;
+    const from=window.scrollY;
+    leadInMotion={from,last:from,started:performance.now(),duration:leadInSeconds*1000};
   }
   function advanceLeadIn(now) {
-    if (!leadInMotion) return false;
-    const first = sectionEls[0];
-    if (!first) { leadInMotion = null; return false; }
-    const m = leadInMotion;
-    const target = Math.max(m.from, Math.min(document.documentElement.scrollHeight-window.innerHeight, window.scrollY + first.getBoundingClientRect().top - performanceActivationAnchor()));
-    const t = Math.max(0, Math.min(1, (now-m.started)/m.duration));
-    const eased = t*t*(3-2*t);
-    window.scrollTo({top:m.from+(target-m.from)*eased,behavior:"instant"});
-    if (t >= 1) { leadInMotion = null; updateSectionProgress(); }
+    if(!leadInMotion)return false;
+    const first=sectionEls[0];
+    if(!first){leadInMotion=null;return false;}
+    const m=leadInMotion,y=window.scrollY;
+    const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+    const target=Math.max(m.from,Math.min(max,y+first.getBoundingClientRect().top-performanceActivationAnchor()));
+    const t=Math.max(0,Math.min(1,(now-m.started)/m.duration)),eased=t*t*(3-2*t);
+    const next=Math.min(max,Math.max(y,m.last,m.from+(target-m.from)*eased));
+    m.last=next;
+    if(next>y)window.scrollTo({top:next,behavior:"instant"});
+    if(t>=1){leadInMotion=null;updateSectionProgress();}
     return true;
   }
 
   function startAutoScroll() {
     const wasOff = !autoScrollOn;
     autoScrollOn = !autoScrollOn;
+    if(autoScrollOn){cancelAnimationFrame(relativeScrollFrame);relativeScrollFrame=0;if(scrollTimer){cancelAnimationFrame(scrollTimer);scrollTimer=null;}}
     if (!autoScrollOn) leadInMotion = null;
     // Synchronous gesture event: linked audio can unlock before any awaited work.
     window.dispatchEvent(new CustomEvent("ls26:scroll-state",{detail:{playing:autoScrollOn}}));
@@ -2762,7 +2768,7 @@
 
           const wholePixels = Math.floor(fractionalY);
           if (wholePixels > 0) {
-            window.scrollBy(0, wholePixels);
+            window.scrollBy({top:wholePixels,behavior:"instant"});
             fractionalY -= wholePixels;
           }
 
