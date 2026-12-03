@@ -156,11 +156,10 @@
       window.LS26SidebarAddon?.rebuild?.();
       window.dispatchEvent(new CustomEvent('ls26:sidebar-ready'));
       target.dataset.sidebarMounted='true';
+      if(!document.getElementById('ls26SidebarIdentityCSS')){const style=document.createElement('link');style.id='ls26SidebarIdentityCSS';style.rel='stylesheet';style.href=new URL('css/sidebar-identity.css?v=20261203-profile-v2',sidebarAdminBase).href;document.head.append(style);}
       bindSidebarProfile();
 
-      if (window.LK?.profile?.applyProfileToDashboard) {
-        LK.profile.applyProfileToDashboard();
-      }
+      if (window.LK?.state?.currentUserProfile && window.LK?.profile?.applyProfileToDashboard) LK.profile.applyProfileToDashboard();
 
       // DB Logs and Analytics intentionally avoid the operational sidebar
       // listeners. Analytics still gets the normal user profile listener so
@@ -189,79 +188,56 @@
     return page === "db-logs.html" || page === "analytics-reports.html" || page === "prompter-remote.html" || page === "database-manager.html";
   }
 
-  function bindSidebarProfile() {
-    const auth = window.LK?.auth || window.firebase?.auth?.();
-    const db = window.LK?.db || window.firebase?.firestore?.();
-    if (!auth || !db) return;
-
-    const applyUser = user => {
-      if (!user) return;
-
-      // On DB Logs use only Firebase Auth profile fields so the monitoring
-      // page itself does not perform a userProfiles Firestore read/listen.
-      if (isDbLogsPage() || currentSidebarPage() === "database-manager.html") {
-        const nameEl = $("adminUserName");
-        const roleEl = $("adminUserRole");
-        const img = $("sidebarProfileImg");
-        const fallback = $("sidebarProfileFallback");
-        const displayName = String(user.displayName || user.email || "Admin").trim() || "Admin";
-        const photoURL = String(user.photoURL || "").trim();
-        if (nameEl) nameEl.textContent = displayName;
-        if (roleEl) roleEl.textContent = "Admin";
-        if (img && fallback) {
-          if (photoURL) {
-            img.src = photoURL;
-            img.style.display = "block";
-            fallback.style.display = "none";
-          } else {
-            img.removeAttribute("src");
-            img.style.display = "none";
-            fallback.style.display = "grid";
-          }
-        }
-        return;
+  // All admin surfaces use the same display profile. Cache is scoped to
+  // Firebase project and account; it is not used for authorization.
+  function profileCacheKey(user){
+    const project=window.firebase?.app?.()?.options?.projectId;
+    return project&&user?.uid?'ls26:sidebar-profile:v1:'+project+':'+user.uid:null;
+  }
+  function readSidebarProfile(user){
+    try{const key=profileCacheKey(user),entry=key&&JSON.parse(localStorage.getItem(key)||'null');return entry&&Date.now()-entry.at>=0&&Date.now()-entry.at<15*60000?entry.profile:null;}catch(_){return null;}
+  }
+  function applySidebarProfile(user,profile={},cache=false){
+    if(!user)return;
+    const auth=window.LK?.auth||window.firebase?.auth?.();
+    if(auth?.currentUser?.uid!==user.uid)return;
+    const name=String(profile.displayName||user.displayName||'Admin').trim()||'Admin';
+    const displayName=name.includes('@')&&name.toLowerCase()===String(user.email||'').toLowerCase()?'Admin':name;
+    const photo=String(profile.photoURL??user.photoURL??'').trim();
+    const role=String(profile.role||'Admin');
+    if(cache)try{const key=profileCacheKey(user);if(key)localStorage.setItem(key,JSON.stringify({at:Date.now(),profile:{displayName:name,photoURL:photo,role}}));}catch(_){}
+    const nameEl=$('adminUserName'),roleEl=$('adminUserRole'),img=$('sidebarProfileImg'),fallback=$('sidebarProfileFallback');
+    if(nameEl){nameEl.textContent=displayName;nameEl.title=displayName;}
+    if(roleEl)roleEl.textContent=role;
+    if(img&&fallback){
+      const showFallback=()=>{img.hidden=true;img.style.display='none';fallback.hidden=false;fallback.style.display='grid';};
+      img.onerror=showFallback;
+      if(photo){img.hidden=false;fallback.hidden=true;fallback.style.display='none';img.style.display='block';if(img.getAttribute('src')!==photo)img.src=photo;}
+      else{img.removeAttribute('src');showFallback();}
+    }
+  }
+  function bindSidebarProfile(){
+    const auth=window.LK?.auth||window.firebase?.auth?.(),db=window.LK?.db||window.firebase?.firestore?.();
+    if(!auth||!db)return;
+    let generation=0;
+    const applyUser=user=>{
+      const token=++generation;
+      sidebarProfileUnsub?.();sidebarProfileUnsub=null;
+      if(!user){
+        const name=$('adminUserName'),role=$('adminUserRole'),img=$('sidebarProfileImg'),fallback=$('sidebarProfileFallback');
+        if(name){name.textContent='Admin';name.removeAttribute('title');}if(role)role.textContent='';
+        if(img){img.hidden=true;img.removeAttribute('src');img.style.display='none';}if(fallback){fallback.hidden=false;fallback.style.display='grid';}return;
       }
-
-      if (sidebarProfileUnsub) {
-        sidebarProfileUnsub();
-        sidebarProfileUnsub = null;
-      }
-
-      const apply = profile => {
-        const nameEl = $("adminUserName");
-        const roleEl = $("adminUserRole");
-        const img = $("sidebarProfileImg");
-        const fallback = $("sidebarProfileFallback");
-        const displayName = String(profile?.displayName || user.displayName || "Admin").trim() || "Admin";
-        const photoURL = String(profile?.photoURL || user.photoURL || "").trim();
-
-        if (nameEl) nameEl.textContent = displayName;
-        if (roleEl) roleEl.textContent = profile?.role || "Admin";
-        if (img && fallback) {
-          img.onerror = () => {
-            img.style.display = "none";
-            fallback.style.display = "grid";
-          };
-          if (photoURL) {
-            img.src = photoURL;
-            img.style.display = "block";
-            fallback.style.display = "none";
-          } else {
-            img.removeAttribute("src");
-            img.style.display = "none";
-            fallback.style.display = "grid";
-          }
-        }
-      };
-
-      apply({});
-      sidebarProfileUnsub = db.collection("userProfiles").doc(user.uid).onSnapshot(snap => {
-        apply(snap.exists ? (snap.data() || {}) : {});
-      }, error => console.warn("Could not load sidebar profile:", error));
+      const cached=readSidebarProfile(user);
+      applySidebarProfile(user,cached||{});
+      const apply=snap=>{if(token===generation&&auth.currentUser?.uid===user.uid)applySidebarProfile(user,snap.exists?snap.data()||{}:{},true);};
+      const fail=error=>console.warn('Could not load sidebar profile:',error);
+      const ref=db.collection('userProfiles').doc(user.uid);
+      if(isLowReadSidebarPage()){if(!cached)void ref.get().then(apply,fail);}
+      else sidebarProfileUnsub=ref.onSnapshot(apply,fail);
     };
-
-    if (auth.currentUser) applyUser(auth.currentUser);
-    else auth.onAuthStateChanged(applyUser);
+    const stop=auth.onAuthStateChanged(applyUser);
+    window.addEventListener('pagehide',()=>{generation++;sidebarProfileUnsub?.();sidebarProfileUnsub=null;stop?.();},{once:true});
   }
 
   function highlightCurrentPage() {
@@ -549,6 +525,7 @@
 
   LK.sidebar = {
     loadSidebar,
+    applySidebarProfile,
     highlightCurrentPage,
     toggleMembersPanel,
     listenSidebarSongRequests,
