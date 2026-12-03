@@ -1,5 +1,6 @@
 /* LyricView only: compact song and karaoke strips while moving forward. */
-html:has(body.host-lyric-view-page){overscroll-behavior-y:none}
+html:has(body.host-lyric-view-page){overscroll-behavior-y:none;overflow-anchor:none;scroll-behavior:auto!important}
+body.host-lyric-view-page{overflow-anchor:none}
 html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar{
  --ls26-song-strip-pad:2px!important;
  --ls26-song-strip-inner:calc(max(34px,var(--ls26-lyric-song-strip-height,72px) / 2) - 6px)!important;
