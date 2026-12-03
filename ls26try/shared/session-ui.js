@@ -47,9 +47,7 @@
   function refreshDemo(){
     if(!demo)return;
     if(tools()?.getSessionId?.()||tools()?.getSession?.()){stopDemo(false);return;}
-    const label=$('tsLiveLabel'),dot=$('tsLiveDot');
-    if(label&&label.textContent!=='ONLINE')label.textContent='ONLINE';
-    if(dot&&dot.className!=='dot green')dot.className='dot green';
+    window.LK?.topStatus?.paintLive?.();
   }
   function stopDemo(focus=true){
     if(!demo)return;
@@ -226,7 +224,7 @@
       const row=e.target.closest('[data-ls-request],[data-ts-run-details]');if(row){e.preventDefault();e.stopImmediatePropagation();const item=tools()?.getRunOrder().find(x=>x.id===row.dataset.tsRunDetails);const request=tools()?.getRequests().find(x=>x.id===(row.dataset.lsRequest||item?.requestId));enrichDetail(request,item);}
     },true);
     // Local clock/timing updates have zero network operations.
-    setInterval(()=>{const el=$('ls26Clock'),value=clock(new Date());if(el&&el.textContent!==value)el.textContent=value;const session=tools()?.getSession(),live=$('tsLiveLabel');if(!demo&&session&&live){const label=session.breakOpen?'BREAK':'LIVE';if(live.textContent!==label)live.textContent=label;}},1000);
+    setInterval(()=>{const el=$('ls26Clock'),value=clock(new Date());if(el&&el.textContent!==value)el.textContent=value;window.LK?.topStatus?.paintLive?.();},1000);
   }
   document.addEventListener('DOMContentLoaded',init);
 })();
