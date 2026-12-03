@@ -514,6 +514,15 @@
 
     $("songRows").innerHTML = "";
 
+    // Build the membership index once per render from already-loaded setlists.
+    const memberships=new Map();
+    for(const list of setlists){
+      const name=String(list.name||"").trim();if(!name)continue;
+      for(const id of new Set(list.songIds||[])){
+        const key=String(id);if(!memberships.has(key))memberships.set(key,[]);
+        memberships.get(key).push(name);
+      }
+    }
     const groups = new Set();
     let lastGroup = null;
 
@@ -579,6 +588,15 @@
         </span>
       `;
 
+      const names=memberships.get(String(song.firebaseId))||[];
+      if(names.length){
+        row.classList.add("has-library-setlists");
+        const tags=document.createElement("div");tags.className="library-song-setlists";tags.setAttribute("aria-label","Setlists");
+        for(const name of names.sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}))){
+          const tag=document.createElement("span");tag.className="library-song-setlist-tag";tag.textContent=name;tag.title=name;tags.appendChild(tag);
+        }
+        row.appendChild(tags);
+      }
       $("songRows").appendChild(row);
     });
 
