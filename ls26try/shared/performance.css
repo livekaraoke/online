@@ -1548,7 +1548,7 @@ html body #topStatusBar .host-compact-strip #tsToggleBtn:focus-visible{
   html body #ls26StickyHeader #topStatusBar .host-compact-strip:has(>.ls26-strip-clock-controls),
   html body #topStatusBar .host-compact-strip:has(>.ls26-strip-clock-controls){
     grid-template-columns:minmax(78px,11%) minmax(0,1fr) minmax(52px,9%) minmax(52px,9.1%) minmax(58px,9.6%) minmax(70px,10.6%) max-content!important;
-    padding-inline-end:3px!important;
+    padding-inline-end:0!important;
   }
   html body #ls26StickyHeader #topStatusBar .host-compact-strip > .ls26-strip-clock-controls,
   html body #topStatusBar .host-compact-strip > .ls26-strip-clock-controls{
@@ -1562,8 +1562,18 @@ html body #topStatusBar .host-compact-strip #tsToggleBtn:focus-visible{
   html body #ls26StickyHeader #topStatusBar .host-compact-strip:has(>#ls26Clock):not(:has(>.ls26-strip-clock-controls)),
   html body #topStatusBar .host-compact-strip:has(>#ls26Clock):not(:has(>.ls26-strip-clock-controls)){
     grid-template-columns:max-content minmax(0,1fr) repeat(3,minmax(52px,9%)) minmax(70px,10.6%) max-content 25px!important;
-    padding-inline-end:3px!important;
+    padding-inline-end:0!important;
   }
   html body #ls26StickyHeader #topStatusBar .host-compact-strip>#ls26Clock,
   html body #topStatusBar .host-compact-strip>#ls26Clock{padding-inline:4px 2px!important;}
+}
+
+/* Optical adjustment of the clock and chevron, preserving the arrow hit area. */
+@media(min-width:701px){
+ html body #ls26StickyHeader #topStatusBar .host-compact-strip #ls26Clock,
+ html body #topStatusBar .host-compact-strip #ls26Clock,
+ html body #ls26StickyHeader #topStatusBar .host-compact-strip #tsToggleBtn svg,
+ html body #topStatusBar .host-compact-strip #tsToggleBtn svg{
+   translate:2px 0;
+ }
 }

@@ -115,3 +115,10 @@ html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#
 @media(max-width:650px){
  html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta>div:last-child{min-width:30px!important;padding-inline:3px!important}
 }
+/* Compact Tools: keep the label closer to the icon and optically centred. */
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songInfoBtn{
+ gap:3px!important;padding-inline:5px 7px!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songInfoBtn>span{
+ transform:translateX(-1px)!important;
+}
