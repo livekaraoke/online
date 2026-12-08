@@ -134,7 +134,7 @@ body.library-page{height:100dvh;overflow:hidden;display:flex;flex-direction:colu
 
 /* Library value readability polish — 2026-09-24 */
 .library-page .song-table-row .key-cell{
-  font-size:23px!important;
+  font-size:20px!important;
   text-align:center!important;
   justify-content:center!important;
 }
@@ -495,4 +495,21 @@ body.library-page .song-table-row .library-song-setlist-tag:is(:hover,:focus-vis
  body.library-page.library-columns-v2.library-extra-actions-hidden{--lib-actions:44px}
  .library-page .library-extra-meta{font-size:10px}
  #libraryColumnPreferences{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Match key values to uBPM at each breakpoint; keep Capo heading centred. */
+@media(max-width:760px){
+ .library-page .song-table-row .key-cell{font-size:16px!important}
+}
+.library-page .song-table-head>[data-library-column="capo"]{
+ min-width:0;justify-self:stretch;text-align:center;padding:0!important;
+}
+.library-page .song-table-head [data-library-header="capo"]{
+ position:relative;display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;padding:0!important;text-align:center!important;gap:0!important;
+}
+.library-page .song-table-head [data-library-header="capo"]>[data-header-label]{
+ flex:0 0 auto;min-width:0;margin:0!important;padding:0!important;line-height:1.1;text-align:center;
+}
+.library-page .song-table-head [data-library-header="capo"][data-indicator]:not([data-indicator=""]):after{
+ position:absolute;right:0;top:0;font-size:.7em;line-height:1;
 }
