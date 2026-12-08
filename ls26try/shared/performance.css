@@ -1532,3 +1532,38 @@ html body #topStatusBar .ls26-dual-count #ls26CompactRunCount{
   --ls26-counter-diameter:28px;
 }
 
+/* Status strip: stable borderless disclosure and reclaim unused clock space. */
+html body #ls26StickyHeader #topStatusBar .host-compact-strip #tsToggleBtn,
+html body #topStatusBar .host-compact-strip #tsToggleBtn{
+  appearance:none!important;-webkit-appearance:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  padding:0!important;margin:0!important;display:grid!important;place-items:center!important;
+  align-self:center!important;line-height:1!important;outline:none!important;
+}
+html body #ls26StickyHeader #topStatusBar .host-compact-strip #tsToggleBtn:focus-visible,
+html body #topStatusBar .host-compact-strip #tsToggleBtn:focus-visible{
+  outline:2px solid var(--ls-accent,#39c8ed)!important;outline-offset:-2px;
+}
+@media(min-width:701px){
+  html body #ls26StickyHeader #topStatusBar .host-compact-strip:has(>.ls26-strip-clock-controls),
+  html body #topStatusBar .host-compact-strip:has(>.ls26-strip-clock-controls){
+    grid-template-columns:minmax(78px,11%) minmax(0,1fr) minmax(52px,9%) minmax(52px,9.1%) minmax(58px,9.6%) minmax(70px,10.6%) max-content!important;
+    padding-inline-end:3px!important;
+  }
+  html body #ls26StickyHeader #topStatusBar .host-compact-strip > .ls26-strip-clock-controls,
+  html body #topStatusBar .host-compact-strip > .ls26-strip-clock-controls{
+    justify-content:flex-end!important;gap:6px!important;padding-inline:5px 0!important;
+  }
+  html body #ls26StickyHeader #topStatusBar .host-compact-strip .ls26-strip-clock-controls #tsToggleBtn,
+  html body #topStatusBar .host-compact-strip .ls26-strip-clock-controls #tsToggleBtn{
+    flex:0 0 25px!important;width:25px!important;min-width:25px!important;max-width:25px!important;
+  }
+  /* Legacy strip with separate clock and toggle grid items. */
+  html body #ls26StickyHeader #topStatusBar .host-compact-strip:has(>#ls26Clock):not(:has(>.ls26-strip-clock-controls)),
+  html body #topStatusBar .host-compact-strip:has(>#ls26Clock):not(:has(>.ls26-strip-clock-controls)){
+    grid-template-columns:max-content minmax(0,1fr) repeat(3,minmax(52px,9%)) minmax(70px,10.6%) max-content 25px!important;
+    padding-inline-end:3px!important;
+  }
+  html body #ls26StickyHeader #topStatusBar .host-compact-strip>#ls26Clock,
+  html body #topStatusBar .host-compact-strip>#ls26Clock{padding-inline:4px 2px!important;}
+}
