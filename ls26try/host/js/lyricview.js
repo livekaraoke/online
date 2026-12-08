@@ -250,7 +250,7 @@
   }
 
   function setTopTitle(song) {
-    $("topbarSongTitle").innerHTML = `<strong>${esc(song.title || "Untitled")}</strong><span>${esc(ArtistNames.display(song.artist || ""))}${song.year ? " · " + esc(song.year) : ""}</span>`;
+    $("topbarSongTitle").innerHTML = `<strong>${esc(song.title || "Untitled")}</strong><span class="host-song-artist">${esc(ArtistNames.display(song.artist || ""))}${song.year ? `<span class="host-song-year"> · ${esc(song.year)}</span>` : ""}</span>`;
     $("infoSongTitle").textContent = `${song.title || "Untitled"}${song.artist ? " — " + ArtistNames.display(song.artist) : ""}`;
   }
 

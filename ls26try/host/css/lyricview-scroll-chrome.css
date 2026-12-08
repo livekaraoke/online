@@ -68,3 +68,50 @@ html body.host-lyric-view-page #lyricBackToTop[hidden]{display:none!important}
  html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar{row-gap:2px!important;padding-block:2px!important}
  html body.host-lyric-view-page.ls26-lyric-compact-chrome #performanceQuickInfo .ls26-quick-state-toggle svg{width:11px!important;height:11px!important;flex-basis:11px!important}
 }
+
+/* Song strip: centred Tools label, narrower capo and one-line compact identity. */
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songInfoBtn{
+ display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;
+ gap:6px;line-height:1!important;box-sizing:border-box!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songInfoBtn>span{
+ display:inline-block!important;align-self:center!important;line-height:1!important;
+ margin:0!important;padding:0!important;position:static!important;transform:none!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #songInfoBtn>svg{
+ display:block!important;align-self:center!important;margin:0!important;flex-shrink:0!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta{
+ grid-template-columns:repeat(3,minmax(48px,auto)) minmax(36px,auto)!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta>div:last-child{
+ min-width:46px!important;padding-inline:4px!important;box-sizing:border-box!important;
+}
+html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #topbarSongTitle .host-song-year{
+ display:inline!important;font:inherit!important;color:inherit!important;margin:0!important;padding:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #topbarSongTitle{
+ display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;
+ gap:6px!important;min-width:0!important;overflow:hidden!important;text-align:left!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #topbarSongTitle>strong{
+ flex:0 1 auto;min-width:0;max-width:100%;margin:0!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #topbarSongTitle>.host-song-artist{
+ flex:0 1 auto;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+html body.host-lyric-view-page.ls26-lyric-compact-chrome :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar #topbarSongTitle .host-song-year{
+ display:none!important;
+}
+@media(min-width:901px){
+ html body.host-lyric-view-page #hostStickyStack>.host-view-topbar{grid-template-columns:minmax(190px,1fr) minmax(348px,auto) auto!important}
+}
+@media(min-width:651px) and (max-width:900px){
+ html body.host-lyric-view-page #hostStickyStack>.host-view-topbar{grid-template-columns:minmax(150px,1fr) minmax(318px,auto) auto!important}
+}
+@media(max-width:900px){
+ html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta{grid-template-columns:repeat(3,minmax(42px,auto)) minmax(30px,auto)!important}
+}
+@media(max-width:650px){
+ html body.host-lyric-view-page :is(#ls26StickyHeader,#hostStickyStack)>.host-view-topbar .ls26-title-meta>div:last-child{min-width:30px!important;padding-inline:3px!important}
+}
