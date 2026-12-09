@@ -183,7 +183,7 @@
     fitDialogToVisibleViewport();
     setTimeout(() => {
       fitDialogToVisibleViewport();
-      $("suggestSongName")?.focus();
+      $("suggestSongRequester")?.focus();
     }, 0);
   });
   $("closeSuggestSongBtn").addEventListener("click", closeSuggestionDialog);
@@ -196,25 +196,38 @@
   $("suggestSongForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
+    const requester = String($("suggestSongRequester").value || "").trim();
     const title = String($("suggestSongName").value || "").trim();
     const artist = String($("suggestSongArtist").value || "").trim();
     const note = String($("suggestSongNote").value || "").trim();
     const status = $("suggestSongStatus");
     const button = $("submitSuggestSongBtn");
 
+    if (!requester) {
+      status.textContent = "Enter your name.";
+      $("suggestSongRequester").focus();
+      return;
+    }
     if (!title) {
       status.textContent = "Enter the song name.";
       $("suggestSongName").focus();
       return;
     }
 
+    // Keep the existing Firestore public-write schema; preserve the name and optional note.
+    const storedNote = "Suggested by: " + requester + (note ? "\n" + note : "");
+    if (storedNote.length > 500) {
+      status.textContent = "Your note is too long. Use up to " + (500 - ("Suggested by: " + requester + "\n").length) + " characters.";
+      $("suggestSongNote").focus();
+      return;
+    }
     button.disabled = true;
     status.textContent = "Sending…";
     try {
       await db.collection("websiteSongSuggestions").add({
         title: title.slice(0, 160),
         artist: artist.slice(0, 160),
-        note: note.slice(0, 500),
+        note: storedNote,
         status: "pending",
         source: "livekaraoke-homepage",
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
