@@ -130,7 +130,7 @@
   <script src="js/public-live-store.js?v=20261203-read-stage2"></script>
 
   <script defer src="js/public-home.js?v=20261112-about-cta-1"></script>
-  <script defer src="js/public-repertoire.js?v=20261203-read-stage3c"></script>
+  <script defer src="js/public-repertoire.js?v=20261209-suggester-name"></script>
   <script defer src="js/live-karaoke-request-popup.js?v=20261125-favourite-gold-v1"></script>
   <script defer src="js/public-reviews.js?v=20261126-review-slideshow-v1"></script>
 
@@ -208,6 +208,9 @@
           <div><h3 id="suggestSongHeading">SUGGEST A SONG</h3></div>
           <button id="closeSuggestSongBtn" class="lk-suggest-song-close" type="button" aria-label="Close">×</button>
         </div>
+        <label>Your Name (required)
+          <input id="suggestSongRequester" name="requester" type="text" maxlength="100" required autocomplete="given-name">
+        </label>
         <label>Song Name
           <input id="suggestSongName" name="songName" type="text" maxlength="160" required autocomplete="off">
         </label>
