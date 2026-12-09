@@ -68,6 +68,13 @@
 
   window.LS26Inbox={capture,normal,commit,readDrafts};
 
+  // Decode named public suggestions while preserving legacy notes unchanged.
+  function publicSuggestionDetails(item){
+    const note=String(item.note||'');
+    const match=/^Suggested by: ([^\r\n]+)(?:\r?\n([\s\S]*))?$/.exec(note);
+    return match&&match[1].trim()?{requester:match[1].trim(),note:(match[2]||'').trim()}:{requester:'Website suggestion',note:note.trim()};
+  }
+
   async function manage(){
     const list=document.getElementById('inboxRows');
     if(!list)return;
@@ -84,10 +91,12 @@
         const artist=x.artist
           ? '<small>'+esc(ArtistNames.display(x.artist))+'</small>'
           : '<small>Artist not specified</small>';
-        const note=x.note?'<p class="website-suggestion-note">“'+esc(x.note)+'”</p>':'';
+        const details=publicSuggestionDetails(x);
+        const requester=details.requester==='Website suggestion'?'':'<small>Suggested by: '+esc(details.requester)+'</small>';
+        const note=details.note?'<p class="website-suggestion-note">“'+esc(details.note)+'”</p>':'';
         const date=x.createdAt?.toDate?.().toLocaleDateString?.()||'';
         return '<article class="website-suggestion-row" data-suggestion="'+esc(x.id)+'">'+
-          '<div><strong>'+esc(x.title)+'</strong>'+artist+'<small>'+esc(date)+'</small>'+note+'</div>'+
+          '<div><strong>'+esc(x.title)+'</strong>' +artist+requester+'<small>'+esc(date)+'</small>'+note+'</div>'+
           '<div class="website-suggestion-actions">'+
             '<button class="website-suggestion-approve" type="button" data-suggestion-action="approve">APPROVE</button>'+
             '<button class="website-suggestion-decline" type="button" data-suggestion-action="decline">DECLINE</button>'+
@@ -199,8 +208,7 @@
             captureId:'website-'+item.id,
             title:String(item.title||'').trim(),
             artist:String(item.artist||'').trim(),
-            note:String(item.note||'').trim(),
-            requester:'Website suggestion',
+            ...publicSuggestionDetails(item),
             at:item.createdAt?.toDate?.().toISOString?.()||new Date().toISOString(),
             sessionId:'',
             venue:'livekaraoke.eu'
