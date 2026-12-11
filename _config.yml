@@ -5,6 +5,7 @@
 
 exclude:
   # Internal/admin applications
+  - app
   - adm
   - admin-new
   - admn

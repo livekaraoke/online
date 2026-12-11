@@ -833,6 +833,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // KitchenVault: one private household; only the existing LiveSuite owner
+    // may link or revoke a member UID. No public or general Member access.
+    match /kitchenVault/household {
+      function kitchenMember() {
+        return signedIn() && resource.data.partnerUid == request.auth.uid;
+      }
+      function validKitchen(d) {
+        return d.keys().hasOnly(['version','partnerUid','inventory','shopping','recipes','plans','history','updatedBy','updatedAt'])
+          && d.version == 1
+          && d.partnerUid is string && d.partnerUid.size() <= 128
+          && d.inventory is list && d.inventory.size() <= 200
+          && d.shopping is list && d.shopping.size() <= 200
+          && d.recipes is list && d.recipes.size() <= 100
+          && d.plans is list && d.plans.size() <= 120
+          && d.history is list && d.history.size() <= 300
+          && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+      }
+      allow get: if isOwner() || kitchenMember();
+      allow list: if false;
+      allow create: if isOwner() && validKitchen(request.resource.data)
+        && request.resource.data.partnerUid == '';
+      allow update: if (isOwner() || (kitchenMember()
+        && request.resource.data.partnerUid == resource.data.partnerUid))
+        && validKitchen(request.resource.data);
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
