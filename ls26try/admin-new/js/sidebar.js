@@ -5,7 +5,7 @@
 (function () {
   const sidebarScriptUrl = document.currentScript?.src || "";
   const sidebarAdminBase = sidebarScriptUrl ? new URL("../", sidebarScriptUrl) : new URL("./", location.href);
-  const sidebarIncludeUrl = new URL("includes/sidebar.html", sidebarAdminBase);
+  const sidebarIncludeUrl = new URL("includes/sidebar.html?v=20261211-kitchenvault-v2", sidebarAdminBase);
   window.__ls26SidebarAdminBase = sidebarAdminBase.href;
   const adminUrl = path => new URL(path, sidebarAdminBase).href;
 
@@ -127,6 +127,11 @@
       }
 
       target.innerHTML = await response.text();
+      // Preserve the household shortcut if a previously cached sidebar include is returned.
+      if (!target.querySelector('[data-sidebar-nav="kitchenvault"]')) {
+        const notes = target.querySelector('[data-sidebar-nav="notes"]');
+        if (notes) notes.insertAdjacentHTML('beforebegin', "<a href=\"https://livesuite.livekaraoke.eu/app/kitchenvault/\" data-sidebar-nav=\"kitchenvault\" title=\"KitchenVault\"><span class=\"suite-nav-icon\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 11h18a9 9 0 0 1-18 0ZM12 3v4M7 4v3M17 4v3M6 22h12\"/></svg></span><span class=\"suite-nav-label\">KitchenVault</span><span class=\"suite-nav-chevron\">›</span></a>");
+      }
       bindSidebarDisclosureControls(target);
       updateSidebarCopyrightYear(target);
       updateSidebarAppVersion(target);
